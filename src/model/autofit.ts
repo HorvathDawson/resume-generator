@@ -11,10 +11,14 @@ export interface MeasuredPlacement {
   bottom: number;
   /** Bottom edge of each item (job, skill group, ...) as rendered, in order. */
   items: number[];
+  /** Bottom edge of each bullet, per item. */
+  lines: number[][];
 }
 
 export interface MeasuredPage {
   id: string;
+  /** Top edge of the usable page area. */
+  start: number;
   /** Bottom edge of the usable page area. */
   limit: number;
   placements: MeasuredPlacement[];
@@ -51,12 +55,31 @@ export function fitPages(doc: ResumeDocument, measured: MeasuredPage[]): boolean
           // items (skills, list lines) only split when two or more land on each side.
           const fits = box.items.filter((b) => b <= m.limit + SLACK).length;
           const section = doc.sections.find((s) => s.id === p.sectionId);
-          const min = section && (section.type === 'experience' || section.type === 'education') ? 1 : 2;
+          const long = section?.type === 'experience' || section?.type === 'education' || section?.type === 'text';
+          const min = long ? 1 : 2;
           if (fits >= min && box.items.length - fits >= min) {
             const at = (p.from ?? 0) + fits;
             const rest: Placement = { ...newPlacement(p.sectionId), from: at };
             if (p.to !== undefined) rest.to = p.to;
-            keep.push({ ...p, to: at });
+            if (p.toLine !== undefined) rest.toLine = p.toLine;
+            const part: Placement = { ...p, to: at };
+            delete part.toLine;
+            keep.push(part);
+            columns[ci].push(rest);
+            return;
+          }
+          // One job with more bullets than a page can hold: split it between bullets.
+          const top = fits ? box.items[fits - 1] : box.top;
+          const lines = box.lines[fits] ?? [];
+          const shown = lines.filter((b) => b <= m.limit + SLACK).length;
+          const tooTall = box.items[fits] - top > m.limit - m.start || (ri === 0 && idx === 0 && !fits);
+          if (tooTall && shown > 0 && lines.length > shown) {
+            const at = (p.from ?? 0) + fits;
+            const line = (fits ? 0 : (p.fromLine ?? 0)) + shown;
+            const rest: Placement = { ...newPlacement(p.sectionId), from: at, fromLine: line };
+            if (p.to !== undefined) rest.to = p.to;
+            if (p.toLine !== undefined) rest.toLine = p.toLine;
+            keep.push({ ...p, to: at + 1, toLine: line });
             columns[ci].push(rest);
             return;
           }
@@ -99,9 +122,11 @@ export function measurePages(root: HTMLElement): MeasuredPage[] {
     const limit = body ? body.getBoundingClientRect().bottom : page.getBoundingClientRect().bottom;
     const placements = [...page.querySelectorAll<HTMLElement>('[data-placement-id]')].map((el) => {
       const r = el.getBoundingClientRect();
-      const items = [...el.querySelectorAll<HTMLElement>('[data-item]')].map((i) => i.getBoundingClientRect().bottom);
-      return { id: el.dataset.placementId ?? '', top: r.top, bottom: r.bottom, items };
+      const found = [...el.querySelectorAll<HTMLElement>('[data-item]')];
+      const items = found.map((i) => i.getBoundingClientRect().bottom);
+      const lines = found.map((i) => [...i.querySelectorAll('.rg-bullets > li')].map((li) => li.getBoundingClientRect().bottom));
+      return { id: el.dataset.placementId ?? '', top: r.top, bottom: r.bottom, items, lines };
     });
-    return { id: page.dataset.pageId ?? '', limit, placements };
+    return { id: page.dataset.pageId ?? '', start: (body ?? page).getBoundingClientRect().top, limit, placements };
   });
 }

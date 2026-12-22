@@ -668,14 +668,23 @@ button:disabled {
   padding: 6px 12px;
 }
 
+.card-head-main > svg,
+.card-head--button > svg {
+  flex: none;
+}
+
 .card-title {
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* Long details beside it give way first. */
+  flex-shrink: 0;
+  max-width: 100%;
 }
 
 .card-sub {
+  min-width: 0;
   font-size: 12px;
   color: var(--text-3);
   white-space: nowrap;
@@ -824,11 +833,13 @@ button:disabled {
 
 .slider input {
   flex: 1;
+  min-width: 0;
   accent-color: var(--brand);
 }
 
 .slider-value {
-  min-width: 54px;
+  flex: none;
+  min-width: 46px;
   font-size: 12px;
   color: var(--text-2);
   text-align: right;
@@ -1636,7 +1647,14 @@ button:disabled {
   }
 
   .workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Smaller text makes iPhones zoom in when a field is tapped. */
+  .app input,
+  .app select,
+  .app textarea {
+    font-size: 16px;
   }
 
   .editor {
@@ -1656,6 +1674,38 @@ button:disabled {
   .save-status,
   .brand span {
     display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    gap: 6px;
+    padding: 0 10px;
+  }
+
+  .home-link {
+    display: none;
+  }
+
+  .tabs {
+    gap: 0;
+    padding: 4px 4px 0;
+  }
+
+  .tabs button {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 10px 4px;
+  }
+
+  .tab-dot {
+    right: 0;
+  }
+
+  .topbar .icon-btn,
+  .preview-bar .icon-btn {
+    width: 40px;
+    height: 40px;
   }
 }
 

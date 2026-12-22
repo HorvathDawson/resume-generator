@@ -103,6 +103,8 @@ function normalizePlacement(v: unknown, sectionIds: Set<string>): Placement | nu
   const p: Placement = { id: id(o.id, 'place'), sectionId };
   if (o.from !== undefined) p.from = Math.round(num(o.from, 0, 0));
   if (o.to !== undefined) p.to = Math.round(num(o.to, 0, 0));
+  if (o.fromLine !== undefined) p.fromLine = Math.round(num(o.fromLine, 0, 0));
+  if (o.toLine !== undefined) p.toLine = Math.round(num(o.toLine, 0, 0));
   return p;
 }
 

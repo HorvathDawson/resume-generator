@@ -15,6 +15,10 @@
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
   text-rendering: optimizeLegibility;
+  /* Programs that read resumes often garble "fi" and "ff" ligatures. */
+  font-variant-ligatures: none;
+  /* Long links and unbroken text wrap instead of running off the page. */
+  overflow-wrap: anywhere;
 }
 
 .rg-doc *,
@@ -35,6 +39,11 @@
 .rg-doc a {
   color: inherit;
   text-decoration: none;
+}
+
+/* While the PDF export pictures what's behind the words (see export/pdf). */
+.rg-textless .rg-page-body {
+  -webkit-text-fill-color: transparent;
 }
 
 /* ---- Page ---------------------------------------------------------------- */
@@ -369,18 +378,24 @@
 /* ---- Lists ------------------------------------------------------------------ */
 
 .rg-bullets {
-  padding-left: 1.1em !important;
+  list-style: none;
+  padding-left: 1.2em !important;
 }
 
 .rg-bullets li {
-  padding-left: 0.1em;
+  position: relative;
 }
 
 .rg-bullets li + li {
   margin-top: 0.05cm;
 }
 
-.rg-bullets li::marker {
+/* A letter rather than a list marker: the PDF export needs to know exactly where it is. */
+.rg-bullets li::before {
+  content: '•';
+  position: absolute;
+  top: 0;
+  left: -0.9em;
   color: var(--rg-accent);
 }
 
@@ -451,7 +466,8 @@
   font-size: 0.92em;
   font-weight: 500;
   color: var(--rg-muted);
-  white-space: nowrap;
+  max-width: 45%;
+  text-align: right;
 }
 
 .rg-entry-org {
@@ -468,6 +484,18 @@
 
 .rg-entry-subrow {
   margin-top: 0.02cm;
+}
+
+.rg-entry-subrow .rg-entry-loc {
+  flex: none;
+  max-width: 45%;
+  text-align: right;
+}
+
+/* With no organization beside it, a location starts at the left. */
+.rg-entry-subrow .rg-entry-loc:only-child {
+  max-width: none;
+  text-align: left;
 }
 
 .rg-entry-desc {
@@ -492,9 +520,7 @@
   display: inline;
 }
 
-.rg-entry-line .rg-entry-org::before,
-.rg-entry-line .rg-entry-loc::before {
-  content: '·';
+.rg-dot {
   margin-right: 0.18cm;
   color: var(--rg-muted);
   font-weight: 400;
@@ -515,7 +541,8 @@
 }
 
 .rg-entry-when .rg-entry-dates {
-  white-space: normal;
+  max-width: none;
+  text-align: left;
   color: var(--rg-accent);
   font-weight: 600;
 }
@@ -602,10 +629,6 @@
 
 .rg-skill-line + .rg-skill-line {
   margin-top: 0.08cm;
-}
-
-.rg-skills--lines .rg-skill-name::after {
-  content: ':';
 }
 
 .rg-skills--lines .rg-skill-name {

@@ -68,7 +68,7 @@ const section = {
 const placement = {
   type: 'object',
   required: ['id', 'sectionId'],
-  properties: { id, sectionId: id, from: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 0 } },
+  properties: { id, sectionId: id, from: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 0 }, fromLine: { type: 'integer', minimum: 0 }, toLine: { type: 'integer', minimum: 0 } },
 };
 
 export const RESUME_SCHEMA = {

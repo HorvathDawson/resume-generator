@@ -11,6 +11,7 @@ import {
   fixDefault,
   folderOf,
   libraryFromDocs,
+  mergeLibraries,
   moveResume,
   renameResume,
   serializeBundle,
@@ -30,7 +31,10 @@ import {
   rememberedFolder,
   requestPermission,
   saveActivePath,
+  readLibrary,
   saveBrowserLibrary,
+  storedText,
+  watchBrowserLibrary,
 } from './storage';
 
 /** How often to look for changes made to the folder by other programs. */
@@ -56,15 +60,18 @@ export interface FolderQuestion {
 
 export interface Boot {
   lib: Library;
+  /** Stored data that couldn't be read, if any. */
+  unreadable: string | null;
   active: string;
 }
 
 /** The library and resume to start with, before any folder reconnects. */
 export function bootLibrary(fallback: () => ResumeDocument): Boot {
-  const lib = fixDefault(loadBrowserLibrary(fallback));
+  const loaded = loadBrowserLibrary(fallback);
+  const lib = fixDefault(loaded.lib);
   const remembered = loadActivePath();
   const active = remembered && lib.files[remembered] ? remembered : lib.defaultPath;
-  return { lib, active };
+  return { lib, active, unreadable: loaded.unreadable };
 }
 
 interface Options {
@@ -100,8 +107,11 @@ export function useLibrary({ boot, doc, resetDoc, enabled, notify, showError }: 
   const knownRef = useRef<Stamps>({});
   /** Text of each resume as last read or written, to tell local edits from disk ones. */
   const syncedRef = useRef<Record<string, string>>({});
-  /** The browser library, kept aside while a folder is connected. */
+  /** The browser library as last saved or read. Kept aside while a folder is connected. */
   const browserLibRef = useRef(boot.lib);
+  /** The browser library's text as this tab last saw it, to notice other tabs' saves. */
+  const browserTextRef = useRef<string | null>(null);
+  const saveFailedRef = useRef(false);
   /** Broken files already reported, by path and stamp, so each is reported once. */
   const reportedRef = useRef<Record<string, string>>({});
   /** Folder operations run one at a time, so a save and a scan never interleave. */
@@ -149,17 +159,81 @@ export function useLibrary({ boot, doc, resetDoc, enabled, notify, showError }: 
 
   // ---- Saving: browser --------------------------------------------------------
 
+  /** The library with edits too fresh to have reached it yet. */
+  const latestLibrary = useCallback((): Library => {
+    const current = libRef.current;
+    const path = activeRef.current;
+    return current.files[path] ? { ...current, files: { ...current.files, [path]: docRef.current } } : current;
+  }, []);
+
+  /** Take in what another tab saved since this one last looked, so neither loses changes. */
+  const absorbOtherTabs = useCallback(() => {
+    const text = storedText();
+    if (!text || text === browserTextRef.current) return;
+    browserTextRef.current = text;
+    const theirs = readLibrary(text)?.lib;
+    if (!theirs) return;
+    const mine = latestLibrary();
+    const path = activeRef.current;
+    const merged = mergeLibraries(browserLibRef.current, mine, theirs);
+    browserLibRef.current = theirs;
+    // The resume open here stays, even if the other tab deleted it.
+    if (!merged.files[path]) merged.files[path] = mine.files[path];
+    setLib(merged);
+    if (merged.files[path] !== mine.files[path]) resetDoc(merged.files[path]);
+  }, [latestLibrary, resetDoc, setLib]);
+
+  const saveBrowser = useCallback(() => {
+    absorbOtherTabs();
+    const latest = latestLibrary();
+    const ok = saveBrowserLibrary(latest);
+    if (ok) {
+      browserLibRef.current = latest;
+      browserTextRef.current = storedText();
+    } else if (!saveFailedRef.current) {
+      showError('This browser is out of space for your resumes, so changes aren’t being saved. Use File → Download library to keep them.');
+    }
+    saveFailedRef.current = !ok;
+    setSaveState(ok ? 'saved' : 'failed');
+  }, [absorbOtherTabs, latestLibrary, showError]);
+
   useEffect(() => {
     if (place.kind !== 'browser' || !enabled) return;
     // Show "Saving…" for the length of the debounce.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSaveState('saving');
-    const timer = setTimeout(() => {
-      browserLibRef.current = lib;
-      setSaveState(saveBrowserLibrary(lib) ? 'saved' : 'failed');
-    }, 400);
+    const timer = setTimeout(saveBrowser, 400);
     return () => clearTimeout(timer);
-  }, [lib, place.kind, enabled]);
+  }, [lib, place.kind, enabled, saveBrowser]);
+
+  // Closing or leaving the page doesn't wait for the debounce.
+  useEffect(() => {
+    if (place.kind !== 'browser' || !enabled) return;
+    const flush = () => {
+      if (document.visibilityState === 'hidden') saveBrowser();
+    };
+    window.addEventListener('pagehide', saveBrowser);
+    document.addEventListener('visibilitychange', flush);
+    return () => {
+      window.removeEventListener('pagehide', saveBrowser);
+      document.removeEventListener('visibilitychange', flush);
+    };
+  }, [place.kind, enabled, saveBrowser]);
+
+  useEffect(() => {
+    if (place.kind !== 'browser' || !enabled) return;
+    return watchBrowserLibrary(absorbOtherTabs);
+  }, [place.kind, enabled, absorbOtherTabs]);
+
+  // Say so when stored resumes couldn't be read, and offer them as a file.
+  useEffect(() => {
+    const text = boot.unreadable;
+    if (!text) return;
+    notify('Some saved resumes couldn’t be read, so they aren’t shown. They’re kept in this browser.', false, {
+      label: 'Download them',
+      run: () => downloadFile('unreadable-resumes.json', text, 'application/json'),
+    });
+  }, [boot.unreadable, notify]);
 
   // ---- Saving: folder ---------------------------------------------------------
 

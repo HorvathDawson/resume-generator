@@ -87,13 +87,17 @@ export type Section =
 /**
  * A section placed on a page. `from`/`to` show only part of the section's
  * items (0-based, `to` exclusive), which is how a long section is split
- * across pages.
+ * across pages. When one job is longer than a page it can be split too:
+ * `fromLine` skips that many bullets of the first item shown, and `toLine`
+ * shows only that many of the last one's.
  */
 export interface Placement {
   id: string;
   sectionId: string;
   from?: number;
   to?: number;
+  fromLine?: number;
+  toLine?: number;
 }
 
 export type Shade = 'none' | 'left' | 'right';

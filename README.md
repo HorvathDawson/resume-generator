@@ -85,8 +85,8 @@ Undo and redo work everywhere (Ctrl+Z / Ctrl+Shift+Z).
 
 | | |
 |---|---|
-| **PDF** | **Download → PDF** saves a PDF straight away. Text stays selectable and links work. |
-| **Print to PDF** | For the sharpest text: opens your browser's print dialog. Choose *Save as PDF*, margins *None*, and turn on *Background graphics*. |
+| **PDF** | **Download → PDF** saves a PDF straight away. The words are real text in any alphabet, so they're sharp, searchable and readable by hiring software, and links work. |
+| **Print** | Opens your browser's print dialog. Set margins to *None* and turn on *Background graphics*. |
 | **Web page** | One self-contained HTML file you can put on any website. |
 | **Resume file** | **File → Save this resume as a file** saves an editable `.resume.json`. Open it later with **File → Open file** or by dragging it onto the window. |
 | **All your resumes** | **File → Download library** saves every resume in one `.library.json` file, handy for moving to another computer or browser. |
@@ -155,6 +155,7 @@ Each is a small change, and the editor menus, file format and AI guide pick it u
 
 - **A template** is one entry in `TEMPLATES` (`src/model/templates.ts`): colours and fonts, a
   style for each kind of section, how sections are arranged, and a footer.
+- **A font:** add it to `FONTS` (`src/model/variants.ts`) and `scripts/build-fonts.py`, then run that script.
 - **A footer:** add its id to `FooterType` (`src/model/types.ts`), list it in `FOOTERS` and
   `FOOTER_HEIGHT` (`src/model/variants.ts`), and draw it in `src/resume/Footer.tsx`.
 - **A section style:** add it to `SECTION_VARIANTS` (`src/model/variants.ts`). Sections render with

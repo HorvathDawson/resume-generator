@@ -110,7 +110,7 @@ A row has \`id\`, \`columns\` (one or two lists of placements), \`split\` (width
 left column in percent, 15–85) and \`shade\` (\`none\`, \`left\` or \`right\`: which
 column gets the sidebar background; only for two columns).
 
-A placement \`{ id, sectionId, from?, to? }\` puts a section in a column.
+A placement \`{ id, sectionId, from?, to?, fromLine?, toLine? }\` puts a section in a column.
 \`from\`/\`to\` show only items \`from\`..\`to - 1\` (0-based), which is how a long section
 is split across pages: e.g. \`{ "sectionId": "exp", "to": 2 }\` on page 1 and
 \`{ "sectionId": "exp", "from": 2 }\` on page 2.

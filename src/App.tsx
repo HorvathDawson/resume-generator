@@ -13,7 +13,6 @@ import { normalizeDocument } from './model/normalize';
 import { TEMPLATES, applyTemplate, arrangeLayout } from './model/templates';
 import { fitPages, measurePages } from './model/autofit';
 import { TOUR_HEADLINE, TOUR_JOB, TOUR_MOVED_ID, TOUR_PROJECTS_ID, TOUR_SUMMARY, addFooter, addJob, addProjects, moveToOtherColumn, practiceResume, splitExperience, widenLeftColumn } from './model/tourDemo';
-import { googleFontsUrl } from './model/variants';
 import sample from './data/sample.json';
 import { useHistory } from './hooks/useHistory';
 import { usePageOverflow } from './hooks/usePageOverflow';
@@ -51,6 +50,9 @@ interface TourRun {
 
 /** Finds the first element matching `selector` whose text includes `text`. */
 const byText = (selector: string, text: string) => () => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.textContent?.includes(text));
+
+/** Each round of fitting fills one more page, so this is also the longest resume it can spread out. */
+const FIT_ROUNDS = 60;
 
 const PRINT_TIP_KEY = 'resume-generator:hide-print-tip';
 const TOUR_KEY = 'resume-generator:tour-seen';
@@ -580,14 +582,14 @@ export default function App() {
       {
         target: 'download',
         title: 'Download your resume',
-        body: <p>A PDF in one click. Print to PDF gives the sharpest text, and you can also export a web page for your site.</p>,
+        body: <p>A PDF in one click, with real text that hiring software can read. You can also print it, or export a web page for your site.</p>,
         before: () => setTab('content'),
         demo: async (t) => {
           await t.point('[data-tour="download"] > button');
           await t.click(true);
           await t.point(byText('.menu-item', 'PDF'));
           await t.wait(800);
-          await t.point(byText('.menu-item', 'Print to PDF'));
+          await t.point(byText('.menu-item', 'Print…'));
           await t.wait(800);
           await t.point('[data-tour="download"] > button');
           await t.click(true);
@@ -606,19 +608,6 @@ export default function App() {
     [setTab, showPractice, update, endTour],
   );
 
-  // Load the fonts the resume uses.
-  const fontsUrl = googleFontsUrl([doc.theme.font, doc.theme.headingFont]);
-  useEffect(() => {
-    if (!fontsUrl) return;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    // Lets the PDF export read and embed the font files.
-    link.crossOrigin = 'anonymous';
-    link.href = fontsUrl;
-    document.head.appendChild(link);
-    return () => link.remove();
-  }, [fontsUrl]);
-
   useEffect(() => {
     if (!fitRounds) return;
     const frame = requestAnimationFrame(() => {
@@ -634,14 +623,14 @@ export default function App() {
     return () => cancelAnimationFrame(frame);
   }, [fitRounds, shown, trial, update]);
 
-  const autoFit = useCallback(() => setFitRounds(15), []);
+  const autoFit = useCallback(() => setFitRounds(FIT_ROUNDS), []);
 
   // ---- Trying templates ------------------------------------------------------
 
   const tryTemplate = (templateId: string, keepLayout: boolean) => {
     setTrial({ templateId, base: doc, doc: keepLayout ? applyTemplate(doc, templateId) : arrangeLayout(doc, templateId) });
     // A new arrangement may not fit the pages yet; fit the trial like a real change.
-    if (!keepLayout) setFitRounds(15);
+    if (!keepLayout) setFitRounds(FIT_ROUNDS);
   };
 
   const applyTrial = () => {
@@ -675,7 +664,7 @@ export default function App() {
       });
       return next;
     });
-    setFitRounds(15);
+    setFitRounds(FIT_ROUNDS);
     notify(`Matched the design of “${source.title}”.`, true);
   };
 
@@ -760,7 +749,7 @@ export default function App() {
     if (!root || pdfProgress) return;
     setPdfProgress('Preparing PDF…');
     try {
-      const { buildPdf } = await import('./export/exportPdf');
+      const { buildPdf } = await import('./export/pdf/buildPdf');
       const blob = await buildPdf(root, doc.profile.name ? `${doc.profile.name} – Resume` : doc.title, (page, total) =>
         setPdfProgress(`Making PDF: page ${page} of ${total}…`),
       );
@@ -768,10 +757,10 @@ export default function App() {
       notify(
         overflowPages.length
           ? `Downloaded the PDF. Page ${overflowPages.join(', ')} has content cut off; fix it on the Layout tab.`
-          : 'Downloaded the PDF. For the sharpest text, use Download → Print to PDF.',
+          : 'Downloaded the PDF.',
       );
     } catch {
-      showError("Couldn't make the PDF here. Use Download → Print to PDF instead.");
+      showError("Couldn't make the PDF here. Use Download → Print… and save as PDF instead.");
     } finally {
       setPdfProgress(null);
     }
@@ -937,7 +926,7 @@ export default function App() {
             )}
             <Menu label="Download" primary={!viewOnly} tour="download" icon={<Download size={16} />}>
               <MenuItem icon={<FileDown size={16} />} onClick={savePdf}>PDF</MenuItem>
-              <MenuItem icon={<Printer size={16} />} hint="Ctrl+P" onClick={requestPdf}>Print to PDF (sharpest text)</MenuItem>
+              <MenuItem icon={<Printer size={16} />} hint="Ctrl+P" onClick={requestPdf}>Print…</MenuItem>
               <MenuItem icon={<FileCode size={16} />} onClick={saveHtml}>HTML web page</MenuItem>
               <MenuItem icon={<FileJson size={16} />} onClick={saveJson}>Resume file (to edit later)</MenuItem>
             </Menu>

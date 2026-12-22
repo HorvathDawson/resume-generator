@@ -21,7 +21,7 @@ function RowView({ row, doc }: { row: Row; doc: ResumeDocument }) {
             {col.map((p) => {
               const section = sectionsById.get(p.sectionId);
               if (!section) return null;
-              return <SectionView key={p.id} section={section} profile={doc.profile} placementId={p.id} from={p.from} to={p.to} />;
+              return <SectionView key={p.id} section={section} profile={doc.profile} placementId={p.id} from={p.from} to={p.to} fromLine={p.fromLine} toLine={p.toLine} />;
             })}
           </div>
         );

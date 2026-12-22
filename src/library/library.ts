@@ -47,7 +47,9 @@ const slugPart = (text: string) =>
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    // Put letters back together that aren't an accent on a base letter (Korean).
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60);
 
@@ -175,6 +177,23 @@ export function deleteResume(lib: Library, path: string): Library {
   const files = { ...lib.files };
   delete files[path];
   return fixDefault({ ...lib, files });
+}
+
+/**
+ * Combine changes made in two places since `base`, resume by resume: whatever
+ * changed only in `theirs` is taken in, and `mine` wins where both changed.
+ */
+export function mergeLibraries(base: Library, mine: Library, theirs: Library): Library {
+  const text = (doc?: ResumeDocument) => doc && serializeResumeFile(doc);
+  const files: Record<string, ResumeDocument> = {};
+  for (const path of new Set([...Object.keys(mine.files), ...Object.keys(theirs.files)])) {
+    const unchanged = mine.files[path] === base.files[path] || text(mine.files[path]) === text(base.files[path]);
+    const doc = unchanged ? theirs.files[path] : mine.files[path];
+    // Keep the same object when nothing changed, so nothing redraws.
+    if (doc) files[path] = mine.files[path] && text(doc) === text(mine.files[path]) ? mine.files[path] : doc;
+  }
+  const pick = (key: 'name' | 'defaultPath') => (mine[key] === base[key] ? theirs[key] : mine[key]);
+  return fixDefault({ name: pick('name'), defaultPath: pick('defaultPath'), files });
 }
 
 // ---- Files ------------------------------------------------------------------

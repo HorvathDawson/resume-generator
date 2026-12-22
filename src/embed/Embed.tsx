@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { ResumeDocument } from '../model/types';
 import { fetchResume } from '../model/io';
-import { googleFontsUrl } from '../model/variants';
 import { PageView } from '../resume/ResumeView';
 import { themeVars } from '../resume/themeVars';
 
@@ -127,16 +126,6 @@ export function Embed({ url }: { url: string }) {
     observer.observe(document.documentElement);
     return () => observer.disconnect();
   }, []);
-
-  const fontsUrl = doc ? googleFontsUrl([doc.theme.font, doc.theme.headingFont]) : null;
-  useEffect(() => {
-    if (!fontsUrl) return;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = fontsUrl;
-    document.head.appendChild(link);
-    return () => link.remove();
-  }, [fontsUrl]);
 
   if (!doc) return null;
   // Each page is drawn at full A4 size and scaled down inside a box of the
