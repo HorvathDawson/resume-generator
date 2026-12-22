@@ -12,6 +12,9 @@
   "build": {
     "command": "npm run build"
   },
+  // Branches get their own preview site (`wrangler preview`, wrangler 4.135 or
+  // newer), with nothing set differently from the live one.
+  "previews": {},
   // The build nests the app under resume-generator/ so asset paths match the
   // public URL, dawsonhorvath.com/resume-generator/.
   "assets": {
