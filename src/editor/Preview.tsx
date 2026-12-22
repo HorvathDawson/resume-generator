@@ -4,18 +4,21 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Maximize, Merge, Scissors, TriangleAlert, ZoomIn, ZoomOut } from 'lucide-react';
 import type { ResumeDocument } from '../model/types';
 import { locatePlacement } from '../model/edit';
+import { pagePixels } from '../model/paper';
 import { PageView } from '../resume/ResumeView';
-import { themeVars } from '../resume/themeVars';
+import { docVars } from '../resume/themeVars';
 import { IconButton } from './fields';
-
-const PAGE_PX = (210 / 25.4) * 96;
 
 interface Props {
   doc: ResumeDocument;
   overflow: Record<string, number>;
+  /** What is being edited, outlined on the page: a section, and maybe one item in it. */
   selectedId: string | null;
+  selectedItem?: string | null;
   /** Leave out for a read-only preview. */
-  onSelectSection?: (id: string) => void;
+  onSelect?: (sectionId: string, itemId: string | null) => void;
+  /** Move whatever runs off a page onto the next one. */
+  onAutoFit?: () => void;
   /** Split a section part so items from `at` on continue on the next page. Leave out to turn splitting off. */
   onSplit?: (placementId: string, at: number) => void;
   /** Put a split section back together. */
@@ -30,8 +33,8 @@ type SplitTool =
 /** How near (in screen pixels) the pointer must be to the gap between two items to offer a split there. */
 const GAP_REACH = 22;
 
-/** Live, zoomable preview. Click a section to edit it (unless read-only). */
-export function Preview({ doc, overflow, selectedId, onSelectSection, onSplit, onJoin }: Props) {
+/** Live, zoomable preview. Click any part to edit it (unless read-only). */
+export function Preview({ doc, overflow, selectedId, selectedItem, onSelect, onAutoFit, onSplit, onJoin }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const [tool, setTool] = useState<SplitTool | null>(null);
 
@@ -69,6 +72,22 @@ export function Preview({ doc, overflow, selectedId, onSelectSection, onSplit, o
     const next = findTool(e);
     setTool((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   };
+  // The item being edited, or the whole section when it's hidden or has no items.
+  const section = selectedId && `.preview-scroll [data-section-id="${CSS.escape(selectedId)}"]`;
+  const selector = section && (selectedItem ? `${section} [data-item-id="${CSS.escape(selectedItem)}"]` : section);
+
+  // Bring what's being edited into view when it's opened from the form.
+  useEffect(() => {
+    const root = scroller.current;
+    const el = selector && root?.querySelector(selector.replace('.preview-scroll ', ''));
+    if (!root || !el) return;
+    const box = root.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (r.top >= box.top && r.top < box.bottom - 80) return;
+    root.scrollBy({ top: r.top - box.top - 60, behavior: 'smooth' });
+  }, [selector]);
+
+  const pageWidth = pagePixels(doc.paper).width;
   const [fit, setFit] = useState(0.7);
   const [zoom, setZoom] = useState<number | 'fit'>('fit');
   const scale = zoom === 'fit' ? fit : zoom;
@@ -77,12 +96,13 @@ export function Preview({ doc, overflow, selectedId, onSelectSection, onSplit, o
     const el = scroller.current;
     if (!el) return;
     const observer = new ResizeObserver(() => {
-      const available = el.clientWidth - 48;
-      setFit(Math.max(0.3, Math.min(1, available / PAGE_PX)));
+      const { paddingLeft, paddingRight } = getComputedStyle(el);
+      const available = el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      if (available > 0) setFit(Math.max(0.3, Math.min(1, available / pageWidth)));
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [pageWidth]);
 
   const step = (delta: number) => setZoom(Math.max(0.3, Math.min(2, Math.round((scale + delta) * 10) / 10)));
 
@@ -107,21 +127,19 @@ export function Preview({ doc, overflow, selectedId, onSelectSection, onSplit, o
       </div>
       <div
         ref={scroller}
-        className={`preview-scroll${onSelectSection ? ' is-editable' : ''}`}
+        className={`preview-scroll${onSelect ? ' is-editable' : ''}`}
         onMouseMove={onSplit ? onMove : undefined}
         onMouseLeave={() => setTool(null)}
         onClick={(e) => {
-          if (!onSelectSection) return;
+          if (!onSelect) return;
           const target = (e.target as HTMLElement).closest<HTMLElement>('[data-section-id]');
           if (target?.dataset.sectionId) {
             e.preventDefault();
-            onSelectSection(target.dataset.sectionId);
+            onSelect(target.dataset.sectionId, (e.target as HTMLElement).closest<HTMLElement>('[data-item-id]')?.dataset.itemId ?? null);
           }
         }}
       >
-        {selectedId && (
-          <style>{`.preview-scroll [data-section-id="${CSS.escape(selectedId)}"] { outline: 2px solid #6366f1; outline-offset: 3px; }`}</style>
-        )}
+        {selector && <style>{`${selector} { outline: 2px solid var(--brand); outline-offset: 4px; border-radius: 2px; }`}</style>}
         {tool && (
           <div className={`split-tool split-tool--${tool.kind}`} style={{ top: tool.top, left: tool.left, width: tool.width }}>
             {tool.kind === 'split' && <span className="split-tool-line" />}
@@ -155,10 +173,15 @@ export function Preview({ doc, overflow, selectedId, onSelectSection, onSplit, o
                   <TriangleAlert size={12} /> {overflow[page.id]} cm cut off
                 </span>
               )}
+              {overflow[page.id] !== undefined && onAutoFit && (
+                <button type="button" className="link-btn" onClick={onAutoFit}>
+                  Move it to the next page
+                </button>
+              )}
             </div>
             <div
               className={`rg-doc rg-hs-${doc.theme.headingStyle}${overflow[page.id] !== undefined ? ' is-overflowing' : ''}`}
-              style={{ ...themeVars(doc.theme), zoom: scale } as CSSProperties}
+              style={{ ...docVars(doc), zoom: scale } as CSSProperties}
             >
               <PageView page={page} doc={doc} />
             </div>

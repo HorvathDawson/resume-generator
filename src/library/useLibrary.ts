@@ -191,7 +191,7 @@ export function useLibrary({ boot, doc, resetDoc, enabled, notify, showError }: 
       browserLibRef.current = latest;
       browserTextRef.current = storedText();
     } else if (!saveFailedRef.current) {
-      showError('This browser is out of space for your resumes, so changes aren’t being saved. Use File → Download library to keep them.');
+      showError('This browser is out of space for your resumes, so changes aren’t being saved. To keep them, click the resume’s name at the top, then Rename, delete, back up… and Download all.');
     }
     saveFailedRef.current = !ok;
     setSaveState(ok ? 'saved' : 'failed');

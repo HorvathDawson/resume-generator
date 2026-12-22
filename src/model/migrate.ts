@@ -317,6 +317,7 @@ export function migrateLegacy(data: unknown): ResumeDocument {
     title: first(r.name, profile.name && `${profile.name} resume`, 'Imported resume'),
     updatedAt: new Date().toISOString(),
     meta: { basedOn: '', target: '', notes: '' },
+    paper: 'a4',
     profile,
     sections,
     pages,

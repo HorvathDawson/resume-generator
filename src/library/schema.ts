@@ -1,3 +1,4 @@
+import { PAPERS } from '../model/paper';
 import { FOOTERS, HEADING_STYLES, SECTION_VARIANTS } from '../model/variants';
 import { SCHEMA_ID, SCHEMA_VERSION } from '../model/types';
 import type { SectionType } from '../model/types';
@@ -92,6 +93,7 @@ export const RESUME_SCHEMA = {
         notes: str,
       },
     },
+    paper: { enum: PAPERS.map((p) => p.id), description: 'Paper size. A file without it is A4.' },
     profile: {
       type: 'object',
       properties: { name: str, headline: str, email: str, phone: str, location: str, website: str, linkedin: str, github: str },

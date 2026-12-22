@@ -198,6 +198,7 @@ export function normalizeDocument(v: unknown): ResumeDocument {
     title: str(o.title).trim() || 'My resume',
     updatedAt: str(o.updatedAt) || new Date().toISOString(),
     meta: normalizeMeta(o.meta),
+    paper: o.paper === 'letter' ? 'letter' : 'a4',
     profile: normalizeProfile(o.profile),
     sections,
     pages: pages.length ? pages : [normalizePage({}, seen)],

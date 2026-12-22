@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Page, ResumeDocument, Row } from '../model/types';
 import { footerHeight } from '../model/variants';
-import { themeVars } from './themeVars';
+import { docVars } from './themeVars';
 import { SectionView } from './sections';
 import { Footer } from './Footer';
 import './resume.css';
@@ -47,10 +47,10 @@ export function PageView({ page, doc }: { page: Page; doc: ResumeDocument }) {
   );
 }
 
-/** The resume itself: a stack of A4 pages. Used for the preview, printing and HTML export. */
+/** The resume itself: a stack of pages. Used for the preview, printing and HTML export. */
 export function ResumeView({ doc, pages = doc.pages, className = '' }: { doc: ResumeDocument; pages?: Page[]; className?: string }) {
   return (
-    <div className={`rg-doc rg-hs-${doc.theme.headingStyle} ${className}`} style={themeVars(doc.theme)}>
+    <div className={`rg-doc rg-hs-${doc.theme.headingStyle} ${className}`} style={docVars(doc)}>
       {pages.map((page) => (
         <PageView key={page.id} page={page} doc={doc} />
       ))}

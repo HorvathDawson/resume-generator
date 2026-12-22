@@ -128,7 +128,7 @@ function EntryView({ entry, variant }: { entry: Entry; variant: string }) {
 
   if (variant === 'compact') {
     return (
-      <div className="rg-entry" data-item>
+      <div className="rg-entry" data-item data-item-id={entry.id}>
         <div className="rg-entry-row">
           <div className="rg-entry-line">
             <EntryTitle entry={entry} />
@@ -144,7 +144,7 @@ function EntryView({ entry, variant }: { entry: Entry; variant: string }) {
 
   if (variant === 'dates-left') {
     return (
-      <div className="rg-entry" data-item>
+      <div className="rg-entry" data-item data-item-id={entry.id}>
         <div className="rg-entry-when">
           {dates && <span className="rg-entry-dates">{dates}</span>}
           {loc && <span className="rg-entry-loc">{loc}</span>}
@@ -160,7 +160,7 @@ function EntryView({ entry, variant }: { entry: Entry; variant: string }) {
 
   if (variant === 'stacked') {
     return (
-      <div className="rg-entry" data-item>
+      <div className="rg-entry" data-item data-item-id={entry.id}>
         <EntryTitle entry={entry} />
         {sub && <div className="rg-entry-org">{sub}</div>}
         {(dates || loc) && <div className="rg-entry-meta">{[dates, loc].filter(Boolean).join(' · ')}</div>}
@@ -171,7 +171,7 @@ function EntryView({ entry, variant }: { entry: Entry; variant: string }) {
 
   // standard, timeline and cards share markup; they differ only in CSS.
   return (
-    <div className="rg-entry" data-item>
+    <div className="rg-entry" data-item data-item-id={entry.id}>
       <div className="rg-entry-row">
         <EntryTitle entry={entry} />
         {dates && <span className="rg-entry-dates">{dates}</span>}
@@ -203,7 +203,7 @@ function Skills({ section }: { section: SkillsSection }) {
     return (
       <div className="rg-skill-groups">
         {groups.map((g) => (
-          <div key={g.id} className="rg-skill-group" data-item>
+          <div key={g.id} className="rg-skill-group" data-item data-item-id={g.id}>
             {g.name.trim() && <h3 className="rg-skill-name">{g.name}</h3>}
             <p className="rg-skill-list">{clean(g.skills).join('  ·  ')}</p>
           </div>
@@ -215,7 +215,7 @@ function Skills({ section }: { section: SkillsSection }) {
     return (
       <div className="rg-skill-groups">
         {groups.map((g) => (
-          <p key={g.id} className="rg-skill-line" data-item>
+          <p key={g.id} className="rg-skill-line" data-item data-item-id={g.id}>
             {g.name.trim() && (
               <strong className="rg-skill-name">
                 {g.name}
@@ -231,7 +231,7 @@ function Skills({ section }: { section: SkillsSection }) {
   return (
     <div className="rg-skill-groups">
       {groups.map((g) => (
-        <div key={g.id} className="rg-skill-group" data-item>
+        <div key={g.id} className="rg-skill-group" data-item data-item-id={g.id}>
           {g.name.trim() && <h3 className="rg-skill-name">{g.name}</h3>}
           <Tags items={g.skills} />
         </div>
@@ -247,7 +247,7 @@ function References({ section }: { section: ReferencesSection }) {
   return (
     <div className="rg-reference-list">
       {section.items.map((r) => (
-        <div key={r.id} className="rg-reference" data-item>
+        <div key={r.id} className="rg-reference" data-item data-item-id={r.id}>
           {r.name.trim() && <h3 className="rg-entry-title">{r.name}</h3>}
           {(r.role || r.organization) && (
             <div className="rg-entry-org">{[r.role, r.organization].map((s) => s.trim()).filter(Boolean).join(', ')}</div>

@@ -50,8 +50,8 @@
 
 .rg-page {
   position: relative;
-  width: 210mm;
-  height: 297mm;
+  width: var(--rg-page-w);
+  height: var(--rg-page-h);
   overflow: hidden;
   background: #fff;
   padding: var(--rg-m) var(--rg-m) calc(var(--rg-m) + var(--rg-footer-h));

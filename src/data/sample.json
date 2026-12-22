@@ -290,7 +290,7 @@
           "location": "San Francisco, CA",
           "dates": "January 2021 - Present",
           "note": "",
-          "description": "Contribute to open-source projects that help government services work better for everyone",
+          "description": "",
           "bullets": [
             "Built accessibility features for voter information website",
             "Mentored new volunteers in web development best practices"
@@ -413,7 +413,7 @@
           "organization": "TechCorp Solutions",
           "email": "sarah.martinez@techcorp.com",
           "phone": "(555) 987-6543",
-          "note": "Direct Manager. Can speak to technical leadership and project management skills. Worked together for 2+ years on multiple high-impact projects"
+          "note": "Direct manager for two years"
         },
         {
           "id": "references-2",
@@ -422,7 +422,7 @@
           "organization": "StartupXYZ",
           "email": "michael.chen@startupxyz.com",
           "phone": "(555) 456-7890",
-          "note": "Former Colleague. Can provide insight into technical skills and team collaboration. Collaborated on full-stack development projects for 18 months"
+          "note": "Worked together for 18 months"
         }
       ],
       "emptyText": "Available upon request."

@@ -1,6 +1,6 @@
 # Resume Builder
 
-Make a clean, printable A4 resume in your browser, then keep a tailored copy for every job you
+Make a clean, printable resume in your browser, then keep a tailored copy for every job you
 apply to. Free, no sign-up, and nothing is uploaded: your resumes stay on your own computer.
 
 **[Open Resume Builder →](https://dawsonhorvath.com/resume-generator/)**
@@ -14,17 +14,16 @@ apply to. Free, no sign-up, and nothing is uploaded: your resumes stay on your o
 
 ## Getting started
 
-1. Open the app. It starts with a sample resume and a hands-on tour: a pointer clicks and types its way through a practice copy, so you watch each feature being used (adding content, rearranging the layout, adding a footer, splitting a section across pages, copying a resume for a job, saving your work). The **?** button replays it.
-2. On **Content**, replace the sample with your details and experience.
-3. On **Templates**, click through the designs: each one previews your own resume, and nothing
-   changes until you click **Apply**.
-4. Click **Download → PDF**.
+1. Open the app. It starts with a sample resume and a hands-on tour: a pointer clicks and types its way through a practice copy, so you watch each feature being used (filling in a job, adding and moving sections, changing the look, splitting a section across pages, copying a resume for a job). The **?** button replays it.
+2. On **Write**, replace the sample with your details and experience. The page beside the form changes as you type.
+3. On **Look**, pick a template (each is drawn with your own resume), a color and a font.
+4. Click **Download PDF**.
 
 Everything saves automatically in your browser as you go.
 
 ## Templates
 
-Twelve designs to start from. Every font, colour, section style and footer can be changed
+Sixteen designs to start from. Every font, colour, section style and footer can be changed
 afterwards.
 
 <table>
@@ -46,25 +45,37 @@ afterwards.
 <td align="center" valign="top" width="25%"><img src="docs/images/template-stone.png" alt="Stone template" width="200"><br><b>Stone</b><br><sub>Warm neutrals and a paraglider footer</sub></td>
 <td align="center" valign="top" width="25%"><img src="docs/images/template-deep.png" alt="Deep template" width="200"><br><b>Deep</b><br><sub>Timeline column and a diver footer</sub></td>
 </tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/images/template-ledger.png" alt="Ledger template" width="200"><br><b>Ledger</b><br><sub>Section names in the left margin</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/images/template-poster.png" alt="Poster template" width="200"><br><b>Poster</b><br><sub>A very large name, heavy lines, one strong colour</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/images/template-one-page.png" alt="One page template" width="200"><br><b>One page</b><br><sub>Tight, black and white, for engineering jobs</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/images/template-quiet.png" alt="Quiet template" width="200"><br><b>Quiet</b><br><sub>White space, a serif name, a light side column</sub></td>
+</tr>
 </table>
 
 ## What you can do
 
-**Write once, tailor for each job.** The **Resumes** tab holds all your resumes. Use **Make a
-copy for a job** to start a version for a specific application: it remembers which resume it
-came from and what it's for, and folders keep things tidy (say, one folder per kind of role).
+**Write once, tailor for each job.** Click the resume's name at the top to switch between all your
+resumes. **Copy this one for a job** starts a version for a specific application: it remembers which
+resume it came from and what it's for, and folders keep things tidy (say, one folder per kind of role).
 
-**Lay it out your way.** On **Layout**, each page is a small sheet you can rearrange: drag
-sections between columns, rows and pages, change column widths, or split a long section across
-two pages. If something no longer fits, the page is outlined in red and **Move it to the next
-page** fixes it.
+**Fill in a form, or click the page.** **Write** lists every section in the order it's read. Click one
+to open its form, or click any part of the page to jump there. Bullets work like a word processor:
+Enter starts the next one, and pasting a list makes several.
 
-**Make it look like you.** **Templates** changes the whole design at once (tick "Keep my current
-layout" to change only the look), and **Match another resume** copies the design of another
-resume in your library. **Design** fine-tunes fonts, size, spacing, colours, margins and the
-footer at the bottom of each page.
+**Lay it out your way.** Drag a section by its dots, up, down or into another column. For column
+widths, rows and pages, open **Look → Columns and pages**. If something no longer fits, the page is
+outlined in red and **Move it to the next page** fixes it; you can also split a section exactly where
+you like by hovering between two of its items on the page.
 
-**Add your own footer.** Under **Design → Footer**, upload an image (PNG, JPEG, WebP or SVG), or
+**Make it look like you.** A **template** changes the whole design at once (tick "Keep my columns
+and order" to change only the look). Under the templates are color, font and **Fit**, which packs more
+onto a page or spreads it out. **More settings** has every size, color and margin, the footer, and
+**Match another resume**, which copies the design of another resume of yours.
+
+**Letter or A4.** Pick the paper at the top. New resumes start with whichever your country uses.
+
+**Add your own footer.** Under **Look → Footer**, upload an image (PNG, JPEG, WebP or SVG), or
 choose **Write HTML or SVG…** and draw one. Drawings can use the resume's colours so they follow
 the theme:
 
@@ -79,24 +90,26 @@ The colours available are `var(--rg-accent)`, `var(--rg-text)`, `var(--rg-muted)
 `var(--rg-shade)` and `var(--rg-shade-accent)`. For safety, scripts, forms and anything loaded
 from another website are removed before a footer is shown.
 
-Undo and redo work everywhere (Ctrl+Z / Ctrl+Shift+Z).
+Undo and redo work everywhere (Ctrl+Z / Ctrl+Shift+Z). On a phone, **Write**, **Look** and **See page**
+are along the bottom, and each section fills the screen while you edit it.
 
 ## Getting your resume out
 
 | | |
 |---|---|
-| **PDF** | **Download → PDF** saves a PDF straight away. The words are real text in any alphabet, so they're sharp, searchable and readable by hiring software, and links work. |
-| **Print** | Opens your browser's print dialog. Set margins to *None* and turn on *Background graphics*. |
+| **PDF** | **Download PDF** saves one straight away. The words are real text in any alphabet, so they're sharp, searchable and readable by hiring software, and links work. |
+| **Print** | The arrow beside **Download PDF** has the rest. Print opens your browser's print dialog. Set margins to *None* and turn on *Background graphics*. |
 | **Web page** | One self-contained HTML file you can put on any website. |
-| **Resume file** | **File → Save this resume as a file** saves an editable `.resume.json`. Open it later with **File → Open file** or by dragging it onto the window. |
-| **All your resumes** | **File → Download library** saves every resume in one `.library.json` file, handy for moving to another computer or browser. |
+| **Resume file** | **File to edit later** saves an editable `.resume.json`. Open it by clicking the resume's name, then **Open a file**, or by dragging it onto the window. |
+| **All your resumes** | Click the name, then **Rename, delete, back up… → Download all**. It saves every resume in one `.library.json` file, handy for moving to another computer or browser. |
 
 ## Where your resumes are kept
 
 By default they're saved in your browser, on your computer only. Nothing is sent to a server.
 Clearing your browser's site data would remove them, so download a copy now and then.
 
-**Or keep them in a folder (Chrome and Edge).** **File → Set up a resume folder…** saves your
+**Or keep them in a folder (Chrome and Edge).** Click the name, then **Rename, delete,
+back up… → Set up a folder…** It saves your
 resumes as files in a folder you choose and keeps it up to date:
 
 ```
@@ -173,7 +186,7 @@ screenshots in this README.
 src/
 ├── model/      the resume document: types, file open/save, templates, styles, auto-fit
 ├── resume/     draws a resume (the preview, printing and exports share it)
-├── editor/     the Resumes, Content, Templates, Layout and Design panels
+├── editor/     the Write and Look panels, the resume switcher, the tour
 ├── library/    several resumes, folders on disk, the AI guide and file schema
 ├── export/     PDF and HTML export
 └── data/sample.json

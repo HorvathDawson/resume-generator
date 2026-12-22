@@ -12,6 +12,7 @@ import type {
   Theme,
 } from './types';
 import { SCHEMA_ID, SCHEMA_VERSION } from './types';
+import { localPaper } from './paper';
 import { defaultVariant } from './variants';
 
 export function uid(prefix = 'id'): string {
@@ -151,6 +152,7 @@ export function blankDocument(): ResumeDocument {
     title: 'My resume',
     updatedAt: new Date().toISOString(),
     meta: { basedOn: '', target: '', notes: '' },
+    paper: localPaper(),
     profile: emptyProfile(),
     sections: sections.map((s) => (s.type === 'contact' ? { ...s, variant: 'inline' } : s)),
     pages: [{ id: uid('page'), rows: [top, body], footer: 'none' }],

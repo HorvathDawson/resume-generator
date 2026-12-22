@@ -169,6 +169,8 @@ export interface ResumeMeta {
   notes: string;
 }
 
+export type Paper = 'letter' | 'a4';
+
 export interface ResumeDocument {
   schema: typeof SCHEMA_ID;
   version: typeof SCHEMA_VERSION;
@@ -177,6 +179,8 @@ export interface ResumeDocument {
   title: string;
   updatedAt: string;
   meta: ResumeMeta;
+  /** The paper it's laid out for. Files from before there was a choice are A4. */
+  paper: Paper;
   profile: Profile;
   sections: Section[];
   pages: Page[];

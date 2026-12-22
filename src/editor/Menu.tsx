@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 
 /** A dropdown menu that closes on outside click, Escape or picking an item. */
-export function Menu({ label, icon, primary, tour, children }: { label: string; icon?: ReactNode; primary?: boolean; tour?: string; children: ReactNode }) {
+export function Menu({ label, title, icon, primary, tour, children }: { label: string; title?: string; icon?: ReactNode; primary?: boolean; tour?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -23,7 +23,7 @@ export function Menu({ label, icon, primary, tour, children }: { label: string; 
 
   return (
     <div className="menu" ref={ref} data-tour={tour}>
-      <button type="button" className={`btn${primary ? ' btn--primary' : ' btn--ghost'}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className={`btn${primary ? ' btn--primary' : ' btn--ghost'}`} title={title} aria-label={label ? undefined : title} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         {icon}
         {label}
         <ChevronDown size={14} />
@@ -37,21 +37,13 @@ export function Menu({ label, icon, primary, tour, children }: { label: string; 
   );
 }
 
-export function MenuItem({ icon, hint, onClick, children, disabled }: { icon?: ReactNode; hint?: string; onClick: () => void; children: ReactNode; disabled?: boolean }) {
+export function MenuItem({ icon, hint, onClick, children, disabled, checked }: { icon?: ReactNode; hint?: string; onClick: () => void; children: ReactNode; disabled?: boolean; /** Set for one of a set of choices. */ checked?: boolean }) {
   return (
-    <button type="button" role="menuitem" className="menu-item" onClick={onClick} disabled={disabled}>
+    <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} className={`menu-item${checked ? ' is-checked' : ''}`} onClick={onClick} disabled={disabled}>
       {icon}
       <span>{children}</span>
       {hint && <kbd>{hint}</kbd>}
     </button>
-  );
-}
-
-export function MenuSeparator({ label }: { label?: string }) {
-  return (
-    <div className="menu-sep" role="separator">
-      {label}
-    </div>
   );
 }
 
@@ -61,12 +53,15 @@ export function MenuSeparator({ label }: { label?: string }) {
  * `children` gets a `close` function for actions that should dismiss it.
  * The trigger is an icon button unless `className` says otherwise.
  */
-export function Popover({ title, icon, children, width = 260, className = 'icon-btn' }: {
+export function Popover({ title, icon, children, width = 260, className = 'icon-btn', align = 'right', tour }: {
   title: string;
   icon: ReactNode;
   children: (close: () => void) => ReactNode;
   width?: number;
   className?: string;
+  /** Which edge of the button the panel lines up with. */
+  align?: 'left' | 'right';
+  tour?: string;
 }) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -120,12 +115,12 @@ export function Popover({ title, icon, children, width = 260, className = 'icon-
     if (pos) return setPos(null);
     const r = button.current?.getBoundingClientRect();
     if (!r) return;
-    setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8)) });
+    setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(align === 'left' ? r.left : r.right - width, window.innerWidth - width - 8)) });
   };
 
   return (
     <>
-      <button ref={button} type="button" className={className} title={title} aria-label={className === 'icon-btn' ? title : undefined} aria-haspopup="dialog" aria-expanded={!!pos} onClick={toggle}>
+      <button ref={button} data-tour={tour} type="button" className={className} title={title} aria-label={className === 'icon-btn' ? title : undefined} aria-haspopup="dialog" aria-expanded={!!pos} onClick={toggle}>
         {icon}
       </button>
       {pos && (
@@ -134,5 +129,15 @@ export function Popover({ title, icon, children, width = 260, className = 'icon-
         </div>
       )}
     </>
+  );
+}
+
+/** One action in a popover. */
+export function PopItem({ icon, onClick, disabled, danger, children }: { icon: ReactNode; onClick: () => void; disabled?: boolean; danger?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" className={`menu-item${danger ? ' menu-item--danger' : ''}`} disabled={disabled} onClick={onClick}>
+      {icon}
+      <span>{children}</span>
+    </button>
   );
 }

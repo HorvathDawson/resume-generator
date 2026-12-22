@@ -2,17 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { ResumeDocument } from '../model/types';
 import { fetchResume } from '../model/io';
+import { pagePixels } from '../model/paper';
 import { PageView } from '../resume/ResumeView';
-import { themeVars } from '../resume/themeVars';
+import { docVars } from '../resume/themeVars';
 
-/** An A4 page (210 × 297 mm) in CSS pixels. */
-const PAGE_WIDTH_PX = (210 / 25.4) * 96;
-const PAGE_HEIGHT_PX = (297 / 25.4) * 96;
-
-/** Scale that makes a page as wide as the frame (its layout width, which unlike innerWidth ignores pinch zoom). */
-function frameScale(): number {
-  return (document.documentElement.clientWidth || window.innerWidth) / PAGE_WIDTH_PX;
-}
+/** The frame's layout width, which unlike innerWidth ignores pinch zoom. */
+const frameWidth = () => document.documentElement.clientWidth || window.innerWidth;
 
 /**
  * The embed's scrollbar: drag the thumb (or click the track) to move through
@@ -108,7 +103,7 @@ function viewerUrl(): string {
  */
 export function Embed({ url }: { url: string }) {
   const [doc, setDoc] = useState<ResumeDocument | null>(null);
-  const [scale, setScale] = useState(frameScale);
+  const [width, setWidth] = useState(frameWidth);
 
   useEffect(() => {
     let cancelled = false;
@@ -121,22 +116,24 @@ export function Embed({ url }: { url: string }) {
   }, [url]);
 
   useEffect(() => {
-    const fit = () => setScale(frameScale());
+    const fit = () => setWidth(frameWidth());
     const observer = new ResizeObserver(fit);
     observer.observe(document.documentElement);
     return () => observer.disconnect();
   }, []);
 
   if (!doc) return null;
-  // Each page is drawn at full A4 size and scaled down inside a box of the
+  const page = pagePixels(doc.paper);
+  const scale = width / page.width;
+  // Each page is drawn at full size and scaled down inside a box of the
   // scaled size (CSS `zoom` sized pages differently in Safari). The boxes are
   // what the frame scroll-snaps to.
   return (
-    <div className={`rg-embed rg-doc rg-hs-${doc.theme.headingStyle}`} style={themeVars(doc.theme)} onClick={() => window.top!.location.assign(viewerUrl())}>
-      {doc.pages.map((page) => (
-        <div key={page.id} className="rg-embed-page" style={{ width: PAGE_WIDTH_PX * scale, height: PAGE_HEIGHT_PX * scale, overflow: 'hidden' }}>
-          <div style={{ width: PAGE_WIDTH_PX, transform: `scale(${scale})`, transformOrigin: '0 0' }}>
-            <PageView page={page} doc={doc} />
+    <div className={`rg-embed rg-doc rg-hs-${doc.theme.headingStyle}`} style={docVars(doc)} onClick={() => window.top!.location.assign(viewerUrl())}>
+      {doc.pages.map((p) => (
+        <div key={p.id} className="rg-embed-page" style={{ width: page.width * scale, height: page.height * scale, overflow: 'hidden' }}>
+          <div style={{ width: page.width, transform: `scale(${scale})`, transformOrigin: '0 0' }}>
+            <PageView page={p} doc={doc} />
           </div>
         </div>
       ))}

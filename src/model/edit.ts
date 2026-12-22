@@ -111,7 +111,7 @@ export function splitPlacement(doc: ResumeDocument, placementId: string, at: num
   row.columns[Math.min(loc.col, row.columns.length - 1)].unshift(rest);
 }
 
-/** What is being dragged in the Layout tab: a placement already on a page, or a section not on any page. */
+/** What is being dragged in “Columns and pages”: a placement already on a page, or a section not on any page. */
 export type DragItem = { placementId: string } | { sectionId: string };
 
 /**
@@ -179,4 +179,10 @@ export function joinParts(doc: ResumeDocument, placementId: string): void {
   delete p.to;
   delete p.fromLine;
   delete p.toLine;
+}
+
+/** Change the accent, keeping the sidebar's in step unless it was set separately. */
+export function setAccent(d: ResumeDocument, color: string): void {
+  if (d.theme.shadeAccent === d.theme.accent) d.theme.shadeAccent = color;
+  d.theme.accent = color;
 }

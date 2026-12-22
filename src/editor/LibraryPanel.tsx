@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, FilePlus, Folder, FolderOpen, HardDrive, Star, Trash2 } from 'lucide-react';
+import { Copy, Download, FilePlus, Folder, FolderOpen, HardDrive, Star, Trash2 } from 'lucide-react';
 import type { ResumeDocument } from '../model/types';
 import type { Updater } from '../hooks/useHistory';
 import type { LibraryApi } from '../library/useLibrary';
@@ -13,6 +13,8 @@ interface Props {
   doc: ResumeDocument;
   update: (fn: Updater, key?: string) => void;
   onNew: () => void;
+  /** Ask for a name and copy the open resume. */
+  onCopy: () => void;
   onPickFolder: (intent: 'open' | 'setup') => void;
 }
 
@@ -46,15 +48,12 @@ function CommitField({ label, value, onCommit, placeholder, hint, list }: { labe
 
 const folderLabel = (folder: string) => (folder ? folder.split('/').join(' / ') : 'Top level');
 
-export function LibraryPanel({ library, doc, update, onNew, onPickFolder }: Props) {
+export function LibraryPanel({ library, doc, update, onNew, onCopy, onPickFolder }: Props) {
   const { lib, activePath, place } = library;
-  const [copying, setCopying] = useState<{ title: string; target: string; folder: string; notes: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const folders = foldersOf(lib);
   const count = Object.keys(lib.files).length;
   const basedOnPath = doc.meta.basedOn ? findById(lib, doc.meta.basedOn) : undefined;
-
-  const startCopy = () => setCopying({ title: `${doc.title} – `, target: '', folder: folderOf(activePath) || 'applications', notes: '' });
 
   return (
     <div className="panel-stack">
@@ -82,7 +81,7 @@ export function LibraryPanel({ library, doc, update, onNew, onPickFolder }: Prop
                 </>
               ) : (
                 <p className="hint">
-                  Saved in this browser. Use File → Download library to keep a copy. To save straight into a folder (for git or an AI agent), open this
+                  Saved in this browser. Use “Download all” below to keep a copy. To save straight into a folder (for git or an AI agent), open this
                   page in Chrome or Edge.
                 </p>
               )}
@@ -92,11 +91,14 @@ export function LibraryPanel({ library, doc, update, onNew, onPickFolder }: Prop
       </div>
 
       <div className="library-actions">
-        <button type="button" className="btn btn--primary btn--sm" onClick={startCopy}>
+        <button type="button" className="btn btn--primary btn--sm" onClick={onCopy}>
           <Copy size={15} /> Make a copy for a job
         </button>
         <button type="button" className="btn btn--ghost btn--sm" onClick={onNew}>
           <FilePlus size={15} /> New blank resume
+        </button>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={library.downloadLibrary}>
+          <Download size={15} /> Download all
         </button>
       </div>
 
@@ -179,7 +181,7 @@ export function LibraryPanel({ library, doc, update, onNew, onPickFolder }: Prop
                       title={`Make a copy of “${resume.title}”`}
                       onClick={() => {
                         library.open(path);
-                        setCopying({ title: `${resume.title} – `, target: '', folder: folderOf(path) || 'applications', notes: '' });
+                        onCopy();
                       }}
                     >
                       <Copy size={15} />
@@ -190,43 +192,6 @@ export function LibraryPanel({ library, doc, update, onNew, onPickFolder }: Prop
           </div>
         ))}
       </div>
-
-      {copying && (
-        <Dialog
-          title={`Make a copy of “${doc.title}”`}
-          onClose={() => setCopying(null)}
-          actions={
-            <>
-              <button type="button" className="btn btn--ghost" onClick={() => setCopying(null)}>Cancel</button>
-              <button
-                type="button"
-                className="btn btn--primary"
-                disabled={!copying.title.trim() || copying.title.trim() === `${doc.title} –`}
-                onClick={() => {
-                  library.duplicate(activePath, copying);
-                  setCopying(null);
-                }}
-              >
-                Make copy
-              </button>
-            </>
-          }
-        >
-          <p className="hint">Tailor the copy for one job or kind of job. The original stays as it is, and the copy remembers where it came from.</p>
-          <div className="grid-2">
-            <label className="field field--wide">
-              <span className="field-label">Name</span>
-              <input type="text" autoFocus value={copying.title} placeholder="Acme – Controls Engineer" onChange={(e) => setCopying({ ...copying, title: e.target.value })} />
-            </label>
-            <TextField label="Made for" value={copying.target} placeholder="Controls Engineer at Acme" onChange={(v) => setCopying({ ...copying, target: v })} />
-            <label className="field">
-              <span className="field-label">Folder</span>
-              <input type="text" list="library-folders" value={copying.folder} placeholder="Top level" onChange={(e) => setCopying({ ...copying, folder: e.target.value })} />
-            </label>
-          </div>
-          <TextArea label="Notes" value={copying.notes} placeholder="Link to the posting, what to emphasise" onChange={(v) => setCopying({ ...copying, notes: v })} rows={2} />
-        </Dialog>
-      )}
 
       {confirmDelete && (
         <Dialog
@@ -260,5 +225,51 @@ export function LibraryPanel({ library, doc, update, onNew, onPickFolder }: Prop
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** Asks what a tailored copy of the open resume is for, then makes it. */
+export function CopyDialog({ library, doc, onClose }: { library: LibraryApi; doc: ResumeDocument; onClose: () => void }) {
+  const [copy, setCopy] = useState({ title: `${doc.title} – `, target: '', folder: folderOf(library.activePath) || 'applications', notes: '' });
+  return (
+    <Dialog
+      title={`Make a copy of “${doc.title}”`}
+      onClose={onClose}
+      actions={
+        <>
+          <button type="button" className="btn btn--ghost" onClick={onClose}>Cancel</button>
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={!copy.title.trim() || copy.title.trim() === `${doc.title} –`}
+            onClick={() => {
+              library.duplicate(library.activePath, copy);
+              onClose();
+            }}
+          >
+            Make copy
+          </button>
+        </>
+      }
+    >
+      <p className="hint">Tailor the copy for one job or kind of job. The original stays as it is, and the copy remembers where it came from.</p>
+      <div className="grid-2">
+        <label className="field field--wide">
+          <span className="field-label">Name</span>
+          <input type="text" autoFocus value={copy.title} placeholder="Acme – Controls Engineer" onChange={(e) => setCopy({ ...copy, title: e.target.value })} />
+        </label>
+        <TextField label="Made for" value={copy.target} placeholder="Controls Engineer at Acme" onChange={(v) => setCopy({ ...copy, target: v })} />
+        <label className="field">
+          <span className="field-label">Folder</span>
+          <input type="text" list="copy-folders" value={copy.folder} placeholder="Top level" onChange={(e) => setCopy({ ...copy, folder: e.target.value })} />
+        </label>
+        <datalist id="copy-folders">
+          {foldersOf(library.lib).filter(Boolean).map((f) => (
+            <option key={f} value={f} />
+          ))}
+        </datalist>
+      </div>
+      <TextArea label="Notes" value={copy.notes} placeholder="Link to the posting, what to emphasise" onChange={(v) => setCopy({ ...copy, notes: v })} rows={2} />
+    </Dialog>
   );
 }
