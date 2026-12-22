@@ -13,6 +13,7 @@ export const SECTION_VARIANTS: Record<SectionType, Option[]> = {
     { id: 'rule', label: 'With accent rule' },
     { id: 'caps', label: 'Spaced capitals' },
     { id: 'banner', label: 'Color banner' },
+    { id: 'large', label: 'Extra large' },
   ],
   contact: [
     { id: 'stacked', label: 'Stacked with icons' },
@@ -91,6 +92,9 @@ export const HEADING_STYLES: Option<HeadingStyle>[] = [
   { id: 'caps', label: 'Small caps' },
   { id: 'boxed', label: 'Tinted box' },
   { id: 'plain', label: 'Plain' },
+  { id: 'margin', label: 'In the left margin' },
+  { id: 'topline', label: 'Heavy line above' },
+  { id: 'ruled', label: 'Capitals, full line' },
 ];
 
 export const FOOTERS: Option<FooterType>[] = [

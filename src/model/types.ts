@@ -132,7 +132,7 @@ export interface Page {
   footer: FooterType;
 }
 
-export type HeadingStyle = 'underline' | 'bar' | 'caps' | 'plain' | 'boxed';
+export type HeadingStyle = 'underline' | 'bar' | 'caps' | 'plain' | 'boxed' | 'margin' | 'topline' | 'ruled';
 
 export interface Theme {
   /** Id of the design template this theme started from. */
