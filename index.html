@@ -52,6 +52,9 @@
       }
     </script>
     <style>
+      /* The intro text only shows if the app takes a while, so a quick start doesn't flash it. */
+      .intro { animation: intro 0.3s 1.2s both; }
+      @keyframes intro { from { opacity: 0; } }
       /* One page per frame height, snapping page to page; no scrollbar. */
       .rg-embedded { overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; }
       /* iOS Safari enlarges text in blocks wider than the frame (each page is
@@ -77,14 +80,14 @@
   <body>
     <div id="root">
       <!-- Shown until the app starts, and read by search engines. -->
-      <main style="max-width: 640px; margin: 15vh auto; padding: 0 16px; font-family: system-ui, sans-serif; color: #1c2230; line-height: 1.5">
+      <main class="intro" style="max-width: 640px; margin: 15vh auto; padding: 0 16px; font-family: system-ui, sans-serif; color: #1c2230; line-height: 1.5">
         <h1 style="font-size: 28px; margin: 0 0 8px">Resume Builder</h1>
         <p>
           Make a clean, professional resume in your browser. Choose from sixteen templates, arrange sections with drag and drop, and download a PDF, a web page or a JSON
           file you can open again later. It's free, there's no account, and your resume stays on your computer.
         </p>
         <p>Made by <a href="%HOME_URL%">Dawson Horvath</a>.</p>
-        <noscript><p><strong>Resume Builder needs JavaScript turned on.</strong></p></noscript>
+        <noscript><style>.intro { animation: none; }</style><p><strong>Resume Builder needs JavaScript turned on.</strong></p></noscript>
       </main>
     </div>
     <script type="module" src="/src/main.tsx"></script>
