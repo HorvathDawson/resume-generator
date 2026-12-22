@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ResumeDocument } from '../model/types';
+import { pageRule } from '../model/paper';
 import { googleFontsUrl } from '../model/variants';
 import { ResumeView } from '../resume/ResumeView';
 import resumeCss from '../resume/resume.css?inline';
@@ -13,7 +14,6 @@ html, body { margin: 0; padding: 0; }
 body { background: #e5e7eb; }
 .rg-doc { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px 0; }
 .rg-page { box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 8px 24px rgba(0,0,0,.08); }
-@page { size: A4; margin: 0; }
 @media print {
   body { background: none; }
   .rg-doc { display: block; padding: 0; }
@@ -38,6 +38,7 @@ ${fonts ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\
 <style>
 ${resumeCss}
 ${STANDALONE_CSS}
+${pageRule(doc.paper)}
 </style>
 </head>
 <body>

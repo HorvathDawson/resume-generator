@@ -19,12 +19,12 @@ const out = path.join(__dirname, '..', 'docs', 'images');
   await page.addStyleTag({ content: '.toast { display: none !important; }' });
 
   // Each template, applied the way a person would (so pages are fitted).
-  await page.getByRole('tab', { name: 'Templates' }).click();
+  await page.getByRole('radio', { name: 'Look' }).click();
+  await page.getByRole('button', { name: /^See all/ }).click();
   for (const name of await page.locator('.template-name').allTextContents()) {
     const card = page.locator('.template-card').filter({ has: page.locator('.template-name', { hasText: new RegExp(`^${name}$`) }) });
     await card.click();
-    await page.getByRole('button', { name: `Apply ${name}` }).click();
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(1500);
     const file = `template-${name.toLowerCase().replace(/\s+/g, '-')}.png`;
     await page.locator('.preview .rg-page').first().screenshot({ path: path.join(out, file) });
     console.log(file);
@@ -33,7 +33,8 @@ const out = path.join(__dirname, '..', 'docs', 'images');
 
   // The editor itself.
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole('tab', { name: 'Content' }).click();
+  await page.getByRole('radio', { name: 'Write' }).click();
+  await page.locator('[data-section-card="experience"] .section-row-main').click();
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(out, 'editor.png') });
 

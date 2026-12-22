@@ -13,6 +13,7 @@ export const SECTION_VARIANTS: Record<SectionType, Option[]> = {
     { id: 'rule', label: 'With accent rule' },
     { id: 'caps', label: 'Spaced capitals' },
     { id: 'banner', label: 'Color banner' },
+    { id: 'large', label: 'Extra large' },
   ],
   contact: [
     { id: 'stacked', label: 'Stacked with icons' },
@@ -91,6 +92,9 @@ export const HEADING_STYLES: Option<HeadingStyle>[] = [
   { id: 'caps', label: 'Small caps' },
   { id: 'boxed', label: 'Tinted box' },
   { id: 'plain', label: 'Plain' },
+  { id: 'margin', label: 'In the left margin' },
+  { id: 'topline', label: 'Heavy line above' },
+  { id: 'ruled', label: 'Capitals, full line' },
 ];
 
 export const FOOTERS: Option<FooterType>[] = [
@@ -129,36 +133,38 @@ export function footerHeight(type: FooterType, custom: { height: number } | null
 export interface FontOption {
   id: string;
   label: string;
-  /** CSS font-family value. */
-  stack: string;
-  /** Google Fonts family query, if it should be loaded from there. */
-  google?: string;
+  /** Font family that is loaded, which is also its name on Google Fonts. */
+  family: string;
+  /** Fonts to use until it loads, or for letters it doesn't have. */
+  fallback: string;
+  /** Files in public/fonts, as `<file>-<weight>.woff`. Rebuild with scripts/build-fonts.py after changing these. */
+  file: string;
+  weights: number[];
 }
 
 export const FONTS: FontOption[] = [
-  { id: 'Inter', label: 'Inter', stack: "'Inter', system-ui, sans-serif", google: 'Inter:wght@400;500;600;700' },
-  { id: 'Roboto', label: 'Roboto', stack: "'Roboto', Arial, sans-serif", google: 'Roboto:wght@400;500;700' },
-  { id: 'Lato', label: 'Lato', stack: "'Lato', Arial, sans-serif", google: 'Lato:wght@400;700' },
-  { id: 'Open Sans', label: 'Open Sans', stack: "'Open Sans', Arial, sans-serif", google: 'Open+Sans:wght@400;600;700' },
-  { id: 'Source Sans 3', label: 'Source Sans', stack: "'Source Sans 3', Arial, sans-serif", google: 'Source+Sans+3:wght@400;600;700' },
-  { id: 'Work Sans', label: 'Work Sans', stack: "'Work Sans', Arial, sans-serif", google: 'Work+Sans:wght@400;500;600;700' },
-  { id: 'Poppins', label: 'Poppins', stack: "'Poppins', Arial, sans-serif", google: 'Poppins:wght@400;500;600;700' },
-  { id: 'Merriweather', label: 'Merriweather', stack: "'Merriweather', Georgia, serif", google: 'Merriweather:wght@400;700' },
-  { id: 'Source Serif 4', label: 'Source Serif', stack: "'Source Serif 4', Georgia, serif", google: 'Source+Serif+4:wght@400;600;700' },
-  { id: 'EB Garamond', label: 'EB Garamond', stack: "'EB Garamond', Garamond, serif", google: 'EB+Garamond:wght@400;500;600;700' },
-  { id: 'Arial', label: 'Arial (no download)', stack: 'Arial, Helvetica, sans-serif' },
-  { id: 'Georgia', label: 'Georgia (no download)', stack: 'Georgia, serif' },
+  { id: 'Inter', label: 'Inter', family: 'Inter', fallback: 'system-ui, sans-serif', file: 'inter', weights: [400, 500, 600, 700] },
+  { id: 'Roboto', label: 'Roboto', family: 'Roboto', fallback: 'Arial, sans-serif', file: 'roboto', weights: [400, 500, 700] },
+  { id: 'Lato', label: 'Lato', family: 'Lato', fallback: 'Arial, sans-serif', file: 'lato', weights: [400, 700] },
+  { id: 'Open Sans', label: 'Open Sans', family: 'Open Sans', fallback: 'Arial, sans-serif', file: 'open-sans', weights: [400, 600, 700] },
+  { id: 'Source Sans 3', label: 'Source Sans', family: 'Source Sans 3', fallback: 'Arial, sans-serif', file: 'source-sans-3', weights: [400, 600, 700] },
+  { id: 'Work Sans', label: 'Work Sans', family: 'Work Sans', fallback: 'Arial, sans-serif', file: 'work-sans', weights: [400, 500, 600, 700] },
+  { id: 'Poppins', label: 'Poppins', family: 'Poppins', fallback: 'Arial, sans-serif', file: 'poppins', weights: [400, 500, 600, 700] },
+  { id: 'Merriweather', label: 'Merriweather', family: 'Merriweather', fallback: 'Georgia, serif', file: 'merriweather', weights: [400, 700] },
+  { id: 'Source Serif 4', label: 'Source Serif', family: 'Source Serif 4', fallback: 'Georgia, serif', file: 'source-serif-4', weights: [400, 600, 700] },
+  { id: 'EB Garamond', label: 'EB Garamond', family: 'EB Garamond', fallback: 'Garamond, serif', file: 'eb-garamond', weights: [400, 500, 600, 700] },
+  // Free fonts with the same letter widths as Arial and Georgia, so they look and fit the same.
+  { id: 'Arial', label: 'Arial', family: 'Arimo', fallback: 'Arial, Helvetica, sans-serif', file: 'arimo', weights: [400, 700] },
+  { id: 'Georgia', label: 'Georgia', family: 'Gelasio', fallback: 'Georgia, serif', file: 'gelasio', weights: [400, 700] },
 ];
 
 export function fontStack(id: string): string {
-  return FONTS.find((f) => f.id === id)?.stack ?? `'${id}', sans-serif`;
+  const font = FONTS.find((f) => f.id === id);
+  return font ? `'${font.family}', ${font.fallback}` : `'${id}', sans-serif`;
 }
 
-/** Google Fonts stylesheet URL for the given font ids, or null if none need loading. */
+/** Google Fonts stylesheet URL for the given font ids, or null if none need loading. For exported web pages, which can't use the app's own files. */
 export function googleFontsUrl(ids: string[]): string | null {
-  const families = [...new Set(ids)]
-    .map((id) => FONTS.find((f) => f.id === id)?.google)
-    .filter((g): g is string => !!g);
-  if (families.length === 0) return null;
-  return `https://fonts.googleapis.com/css2?${families.map((f) => `family=${f}`).join('&')}&display=swap`;
+  const families = FONTS.filter((f) => ids.includes(f.id)).map((f) => `family=${f.family.replaceAll(' ', '+')}:wght@${f.weights.join(';')}`);
+  return families.length ? `https://fonts.googleapis.com/css2?${families.join('&')}&display=swap` : null;
 }

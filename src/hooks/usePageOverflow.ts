@@ -29,8 +29,11 @@ export function usePageOverflow(root: RefObject<HTMLElement | null>, deps: unkno
     };
     measure();
     // Web fonts change text metrics once they arrive.
-    document.fonts?.ready.then(measure).catch(() => {});
-    return () => cancelAnimationFrame(frame);
+    document.fonts?.addEventListener('loadingdone', measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.fonts?.removeEventListener('loadingdone', measure);
+    };
   }, [root, deps]);
 
   return overflow;

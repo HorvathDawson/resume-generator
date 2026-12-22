@@ -12,6 +12,7 @@ import type {
   Theme,
 } from './types';
 import { SCHEMA_ID, SCHEMA_VERSION } from './types';
+import { localPaper } from './paper';
 import { defaultVariant } from './variants';
 
 export function uid(prefix = 'id'): string {
@@ -151,6 +152,7 @@ export function blankDocument(): ResumeDocument {
     title: 'My resume',
     updatedAt: new Date().toISOString(),
     meta: { basedOn: '', target: '', notes: '' },
+    paper: localPaper(),
     profile: emptyProfile(),
     sections: sections.map((s) => (s.type === 'contact' ? { ...s, variant: 'inline' } : s)),
     pages: [{ id: uid('page'), rows: [top, body], footer: 'none' }],
@@ -158,7 +160,10 @@ export function blankDocument(): ResumeDocument {
   };
 }
 
-/** How many reorderable items a section has (what `from`/`to` slice). */
+/** The paragraphs of a text section: blocks separated by blank lines. */
+export const paragraphs = (text: string): string[] => text.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+
+/** How many items a section has (what `from`/`to` slice). */
 export function itemCount(section: Section): number {
   switch (section.type) {
     case 'experience':
@@ -168,18 +173,32 @@ export function itemCount(section: Section): number {
       return section.items.length;
     case 'skills':
       return section.groups.length;
+    case 'text':
+      return paragraphs(section.body).length;
     default:
       return 0;
   }
 }
 
-/** Keep only items [from, to) of a section, for sections split across pages. */
-export function sliceSection(section: Section, from = 0, to?: number): Section {
+/** Keep only items [from, to) of a section, and part of the bullets of the first and last (see Placement). */
+export function sliceSection(section: Section, from = 0, to?: number, fromLine = 0, toLine?: number): Section {
   const cut = <T,>(list: T[]) => list.slice(from, to);
   switch (section.type) {
     case 'experience':
-    case 'education':
-      return { ...section, items: cut(section.items) };
+    case 'education': {
+      const items = cut(section.items);
+      const bullets = (e: Entry) => e.bullets.filter((b) => b.trim());
+      const last = items.length - 1;
+      // The end first: when both cuts fall in one item, they count from its full list.
+      if (toLine !== undefined && items[last]) items[last] = { ...items[last], bullets: bullets(items[last]).slice(0, toLine), tags: [] };
+      if (fromLine && items[0]) {
+        const e = items[0];
+        items[0] = { ...e, title: e.title && `${e.title} (continued)`, note: '', description: '', bullets: bullets(e).slice(fromLine) };
+      }
+      return { ...section, items };
+    }
+    case 'text':
+      return { ...section, body: cut(paragraphs(section.body)).join('\n\n') };
     case 'list':
       return { ...section, items: cut(section.items) };
     case 'references':
@@ -203,6 +222,8 @@ export function itemLabels(section: Section): string[] {
       return section.items.map((t, i) => t || `Line ${i + 1}`);
     case 'references':
       return section.items.map((r, i) => r.name || `Reference ${i + 1}`);
+    case 'text':
+      return paragraphs(section.body);
     default:
       return [];
   }

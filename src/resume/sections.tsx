@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Github, Globe, Linkedin, Mail, MapPin, Phone } from 'lucide-react';
 import type { Entry, EntriesSection, Profile, ReferencesSection, Section, SkillsSection } from '../model/types';
-import { sliceSection } from '../model/defaults';
+import { paragraphs, sliceSection } from '../model/defaults';
 
 // Section renderers. Markup is plain and semantic so the exported HTML and
 // PDF stay readable by applicant tracking systems; all looks live in resume.css.
@@ -50,11 +50,12 @@ function contactItems(p: Profile): ContactItem[] {
   return items;
 }
 
-function Bullets({ items }: { items: string[] }) {
+/** `item` marks the whole list as one unit when a section is split across pages. */
+function Bullets({ items, item }: { items: string[]; item?: boolean }) {
   const list = clean(items);
   if (!list.length) return null;
   return (
-    <ul className="rg-bullets">
+    <ul className="rg-bullets" data-item={item || undefined}>
       {list.map((b, i) => (
         <li key={i}>{b}</li>
       ))}
@@ -76,16 +77,15 @@ function Tags({ items }: { items: string[] }) {
 
 /** Paragraphs separated by blank lines; a paragraph of "- " or "• " lines becomes a list. */
 function RichText({ text }: { text: string }) {
-  const blocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
   return (
     <>
-      {blocks.map((block, i) => {
+      {paragraphs(text).map((block, i) => {
         const lines = block.split('\n').map((l) => l.trim());
         if (lines.every((l) => /^[-•*]\s+/.test(l))) {
-          return <Bullets key={i} items={lines.map((l) => l.replace(/^[-•*]\s+/, ''))} />;
+          return <Bullets key={i} item items={lines.map((l) => l.replace(/^[-•*]\s+/, ''))} />;
         }
         return (
-          <p key={i} className="rg-paragraph">
+          <p key={i} className="rg-paragraph" data-item>
             {lines.map((l, j) => (
               <span key={j}>
                 {j > 0 && <br />}
@@ -98,6 +98,8 @@ function RichText({ text }: { text: string }) {
     </>
   );
 }
+
+const Dot = () => <span className="rg-dot">·</span>;
 
 function EntryTitle({ entry }: { entry: Entry }) {
   if (!entry.title.trim()) return null;
@@ -126,12 +128,12 @@ function EntryView({ entry, variant }: { entry: Entry; variant: string }) {
 
   if (variant === 'compact') {
     return (
-      <div className="rg-entry" data-item>
+      <div className="rg-entry" data-item data-item-id={entry.id}>
         <div className="rg-entry-row">
           <div className="rg-entry-line">
             <EntryTitle entry={entry} />
-            {sub && <span className="rg-entry-org">{sub}</span>}
-            {loc && <span className="rg-entry-loc">{loc}</span>}
+            {sub && <span className="rg-entry-org"><Dot />{sub}</span>}
+            {loc && <span className="rg-entry-loc"><Dot />{loc}</span>}
           </div>
           {dates && <span className="rg-entry-dates">{dates}</span>}
         </div>
@@ -142,7 +144,7 @@ function EntryView({ entry, variant }: { entry: Entry; variant: string }) {
 
   if (variant === 'dates-left') {
     return (
-      <div className="rg-entry" data-item>
+      <div className="rg-entry" data-item data-item-id={entry.id}>
         <div className="rg-entry-when">
           {dates && <span className="rg-entry-dates">{dates}</span>}
           {loc && <span className="rg-entry-loc">{loc}</span>}
@@ -158,7 +160,7 @@ function EntryView({ entry, variant }: { entry: Entry; variant: string }) {
 
   if (variant === 'stacked') {
     return (
-      <div className="rg-entry" data-item>
+      <div className="rg-entry" data-item data-item-id={entry.id}>
         <EntryTitle entry={entry} />
         {sub && <div className="rg-entry-org">{sub}</div>}
         {(dates || loc) && <div className="rg-entry-meta">{[dates, loc].filter(Boolean).join(' · ')}</div>}
@@ -169,7 +171,7 @@ function EntryView({ entry, variant }: { entry: Entry; variant: string }) {
 
   // standard, timeline and cards share markup; they differ only in CSS.
   return (
-    <div className="rg-entry" data-item>
+    <div className="rg-entry" data-item data-item-id={entry.id}>
       <div className="rg-entry-row">
         <EntryTitle entry={entry} />
         {dates && <span className="rg-entry-dates">{dates}</span>}
@@ -201,7 +203,7 @@ function Skills({ section }: { section: SkillsSection }) {
     return (
       <div className="rg-skill-groups">
         {groups.map((g) => (
-          <div key={g.id} className="rg-skill-group" data-item>
+          <div key={g.id} className="rg-skill-group" data-item data-item-id={g.id}>
             {g.name.trim() && <h3 className="rg-skill-name">{g.name}</h3>}
             <p className="rg-skill-list">{clean(g.skills).join('  ·  ')}</p>
           </div>
@@ -213,8 +215,13 @@ function Skills({ section }: { section: SkillsSection }) {
     return (
       <div className="rg-skill-groups">
         {groups.map((g) => (
-          <p key={g.id} className="rg-skill-line" data-item>
-            {g.name.trim() && <strong className="rg-skill-name">{g.name}</strong>}
+          <p key={g.id} className="rg-skill-line" data-item data-item-id={g.id}>
+            {g.name.trim() && (
+              <strong className="rg-skill-name">
+                {g.name}
+                {section.variant === 'lines' && ':'}
+              </strong>
+            )}
             <span className="rg-skill-list">{clean(g.skills).join(', ')}</span>
           </p>
         ))}
@@ -224,7 +231,7 @@ function Skills({ section }: { section: SkillsSection }) {
   return (
     <div className="rg-skill-groups">
       {groups.map((g) => (
-        <div key={g.id} className="rg-skill-group" data-item>
+        <div key={g.id} className="rg-skill-group" data-item data-item-id={g.id}>
           {g.name.trim() && <h3 className="rg-skill-name">{g.name}</h3>}
           <Tags items={g.skills} />
         </div>
@@ -240,7 +247,7 @@ function References({ section }: { section: ReferencesSection }) {
   return (
     <div className="rg-reference-list">
       {section.items.map((r) => (
-        <div key={r.id} className="rg-reference" data-item>
+        <div key={r.id} className="rg-reference" data-item data-item-id={r.id}>
           {r.name.trim() && <h3 className="rg-entry-title">{r.name}</h3>}
           {(r.role || r.organization) && (
             <div className="rg-entry-org">{[r.role, r.organization].map((s) => s.trim()).filter(Boolean).join(', ')}</div>
@@ -309,14 +316,18 @@ export function SectionView({
   placementId,
   from,
   to,
+  fromLine,
+  toLine,
 }: {
   section: Section;
   profile: Profile;
   placementId?: string;
   from?: number;
   to?: number;
+  fromLine?: number;
+  toLine?: number;
 }) {
-  const shown = from || to !== undefined ? sliceSection(section, from, to) : section;
+  const shown = from || fromLine || to !== undefined ? sliceSection(section, from, to, fromLine, toLine) : section;
   const Tag = section.type === 'header' ? 'header' : 'section';
   return (
     <Tag
@@ -325,7 +336,7 @@ export function SectionView({
       data-placement-id={placementId}
       style={section.type === 'spacer' ? { height: `${section.height}cm` } : undefined}
     >
-      <Heading section={section} continued={!!from && from > 0} />
+      <Heading section={section} continued={!!from || !!fromLine} />
       <SectionBody section={shown} profile={profile} />
     </Tag>
   );

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, CircleHelp, Download, FileDown, FileCode, FileJson, FilePlus, FileText, FolderInput, FolderOpen, FolderPlus, FolderX, Library as LibraryIcon, Pencil, Printer, Redo2, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowUpRight, ChevronLeft, CircleHelp, FileCode, FileDown, FileJson, FilePlus, FolderOpen, Pencil, Printer, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import type { ResumeDocument } from './model/types';
 import { blankDocument, itemCount } from './model/defaults';
 import { findSection, joinParts, locatePlacement, sectionParts, splitPlacement } from './model/edit';
@@ -7,63 +7,47 @@ import { ImportError, clearSharedLink, downloadFile, fetchResume, fileStem, shar
 import type { Library } from './library/library';
 import { findById, parseAnyFile, serializeResumeFile, sortedPaths, fileNameOf } from './library/library';
 import { bootLibrary, useLibrary } from './library/useLibrary';
-import { canUseFolders, pickFolder } from './library/storage';
-import { LibraryPanel } from './editor/LibraryPanel';
+import { pickFolder } from './library/storage';
+import { CopyDialog, LibraryPanel } from './editor/LibraryPanel';
 import { normalizeDocument } from './model/normalize';
-import { TEMPLATES, applyTemplate, arrangeLayout } from './model/templates';
+import { arrangeLayout } from './model/templates';
 import { fitPages, measurePages } from './model/autofit';
-import { TOUR_HEADLINE, TOUR_JOB, TOUR_MOVED_ID, TOUR_PROJECTS_ID, TOUR_SUMMARY, addFooter, addJob, addProjects, moveToOtherColumn, practiceResume, splitExperience, widenLeftColumn } from './model/tourDemo';
-import { googleFontsUrl } from './model/variants';
+import { gatherPages } from './model/fit';
+import { PAPERS, localPaper, pageRule, paperSize } from './model/paper';
 import sample from './data/sample.json';
 import { useHistory } from './hooks/useHistory';
+import type { Updater } from './hooks/useHistory';
+import { useMedia } from './hooks/useMedia';
 import { usePageOverflow } from './hooks/usePageOverflow';
 import { ResumeView } from './resume/ResumeView';
-import { ContentPanel } from './editor/ContentPanel';
-import { LayoutPanel } from './editor/LayoutPanel';
-import { DesignPanel } from './editor/DesignPanel';
-import { TemplatesPanel } from './editor/TemplatesPanel';
+import { LookPanel } from './editor/LookPanel';
+import type { LookExtra } from './editor/LookPanel';
+import { WritePanel } from './editor/WritePanel';
+import type { Focus } from './editor/WritePanel';
+import { ResumeSwitcher } from './editor/ResumeSwitcher';
+import { itemToOpen, sectionItems, sectionName } from './editor/sectionInfo';
 import { Preview } from './editor/Preview';
-import { Menu, MenuItem, MenuSeparator } from './editor/Menu';
+import { Menu, MenuItem } from './editor/Menu';
 import { Dialog } from './editor/Dialog';
+import { Segmented } from './editor/fields';
 import { Tour } from './editor/Tour';
-import type { TourStep } from './editor/Tour';
+import { tourSeen, useTour } from './editor/useTour';
+import type { View } from './editor/useTour';
 import './App.css';
 
-type Tab = 'resumes' | 'content' | 'templates' | 'layout' | 'design';
-
-const TAB_LABELS: Record<Tab, string> = { resumes: 'Resumes', content: 'Content', templates: 'Templates', layout: 'Layout', design: 'Design' };
-
-const sampleDocument = () => normalizeDocument(sample);
+const sampleDocument = () => normalizeDocument({ ...sample, paper: localPaper() });
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'write', label: 'Write' },
+  { id: 'look', label: 'Look' },
+];
+const PHONE_VIEWS = [...VIEWS, { id: 'page' as View, label: 'See page' }];
+const NOTHING: Focus = { section: null, item: null };
 const HOME_LABEL = __HOME_URL__.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
-/** The tour's edits to its practice resume, in order (see model/tourDemo.ts). */
-const TOUR_EDITS = [addJob, addProjects, moveToOtherColumn, widenLeftColumn, addFooter, splitExperience];
-
-/** The resumes a tour run made, so it can switch between them and remove them at the end. */
-interface TourRun {
-  /** The resume open before the tour started. */
-  original: string;
-  practice: string | null;
-  start: ResumeDocument | null;
-  copy: string | null;
-  tailored: boolean;
-}
-
-/** Finds the first element matching `selector` whose text includes `text`. */
-const byText = (selector: string, text: string) => () => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.textContent?.includes(text));
+/** Each round of fitting fills one more page, so this is also the longest resume it can spread out. */
+const FIT_ROUNDS = 60;
 
 const PRINT_TIP_KEY = 'resume-generator:hide-print-tip';
-const TOUR_KEY = 'resume-generator:tour-seen';
-
-function tourSeen(): boolean {
-  try {
-    return localStorage.getItem(TOUR_KEY) === '1';
-  } catch {
-    // Storage blocked: don't show the tour on every visit.
-    return true;
-  }
-}
-
 type PendingOpen =
   | { kind: 'resume'; doc: ResumeDocument; migrated: boolean; fileName: string }
   | { kind: 'library'; lib: Library; skipped: string[]; fileName: string };
@@ -84,28 +68,24 @@ interface Toast {
 export default function App() {
   const [boot] = useState(() => bootLibrary(sampleDocument));
   const { doc, update, replace, reset, undo, redo, canUndo, canRedo } = useHistory(() => boot.lib.files[boot.active]);
-  const [tab, setTabState] = useState<Tab>('content');
-  /** A template being tried out: shown in the preview only, until applied. */
-  const [trialState, setTrial] = useState<{ templateId: string; base: ResumeDocument; doc: ResumeDocument } | null>(null);
-  const setTab = useCallback((next: Tab) => {
-    if (next !== 'templates') setTrial(null);
-    setTabState(next);
-  }, []);
-  // A trial only applies to the exact resume it was made from: opening another
-  // resume, or a reload from the folder, quietly drops it.
-  const trial = trialState && trialState.base === doc ? trialState : null;
-  /** What the preview and print copy show: the trial if there is one, else the resume. */
-  const shown = trial?.doc ?? doc;
-  const [openId, setOpenId] = useState<string | null>(null);
+  const phone = useMedia('(max-width: 900px)');
+  // A phone shows one of these at a time; a computer shows the page beside the other two.
+  const [view, setView] = useState<View>('write');
+  const [focus, setFocus] = useState<Focus>(NOTHING);
+  const [extra, setExtra] = useState<LookExtra | null>(null);
+  const [managing, setManaging] = useState(false);
+  const [copying, setCopying] = useState(false);
   const [pending, setPending] = useState<PendingOpen | null>(null);
   const [printTip, setPrintTip] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const printRoot = useRef<HTMLDivElement>(null);
-  const overflow = usePageOverflow(printRoot, shown);
+  const overflow = usePageOverflow(printRoot, doc);
   // Rounds of "fix overflow" left to run; each round re-measures the result of the last.
   const [fitRounds, setFitRounds] = useState(0);
+  /** The undo step those rounds belong to, so undo takes the fitting back along with the change that needed it. */
+  const fitKey = useRef('');
   // A resume opened from a link (?resume=...), and whether it is shown without the editor.
   const [shared] = useState(() => sharedLinkFromUrl(window.location.search));
   const [loadingShared, setLoadingShared] = useState(!!shared);
@@ -186,471 +166,37 @@ export default function App() {
     if (!tourSeen()) setTouring(true);
   };
 
-  // ---- The tour ----------------------------------------------------------------
-  // It builds up a practice copy of the sample resume step by step, so it can
-  // show each feature doing something real without touching the visitor's own
-  // resumes. The steps read the latest library through a ref, so the list of
-  // steps itself never changes while the tour is open.
+  const { steps: tourSteps, endTour } = useTour({ library, sample: sampleDocument, update, replace, setView, setFocus, setExtra, setTouring, notify, phone });
 
-  const libraryRef = useRef(library);
-  useLayoutEffect(() => {
-    libraryRef.current = library;
-  });
-  const tourRun = useRef<TourRun>({ original: '', practice: null, start: null, copy: null, tailored: false });
-
-  /** Open the practice resume (making it the first time) with the first `edits` tour edits applied. */
-  const showPractice = useCallback(
-    (edits: number) => {
-      const lib = libraryRef.current;
-      const run = tourRun.current;
-      if (!run.practice || !run.start) {
-        run.original = lib.activePath;
-        run.start = practiceResume(sampleDocument());
-        run.practice = lib.addAndOpen(run.start);
-      } else {
-        lib.open(run.practice);
-      }
-      const d = structuredClone(run.start);
-      TOUR_EDITS.slice(0, edits).forEach((edit) => edit(d));
-      replace(d);
-      return d;
-    },
-    [replace],
-  );
-
-  /** Close the tour; unless asked to keep them, remove the practice resumes and reopen the visitor's own. */
-  const endTour = useCallback(
-    (keep = false) => {
-      setTouring(false);
-      setTab('content');
-      setOpenId(null);
-      const run = tourRun.current;
-      const lib = libraryRef.current;
-      if (run.practice && !keep) {
-        if (run.copy) lib.remove(run.copy);
-        lib.remove(run.practice);
-        if (run.original && run.original !== run.practice) lib.open(run.original);
-        notify('Removed the practice resumes.');
-      } else if (run.practice) {
-        notify('Kept the practice resumes. Find them on the Resumes tab.');
-      }
-      tourRun.current = { original: '', practice: null, start: null, copy: null, tailored: false };
-      try {
-        localStorage.setItem(TOUR_KEY, '1');
-      } catch {
-        // Ignore: it just shows again next visit.
-      }
-    },
-    [setTab, notify],
-  );
-
-  const tourSteps: TourStep[] = useMemo(
-    () => [
-      {
-        title: 'Welcome to Resume Builder',
-        body: (
-          <>
-            <p>Make a polished A4 resume, then download it as a PDF.</p>
-            <p>
-              This tour shows you how, by doing it: on a <strong>practice copy of the sample resume</strong>, a pointer clicks and types its way through each feature
-              while you watch. Your own resumes aren’t touched, and the practice copy is removed at the end unless you keep it.
-            </p>
-          </>
-        ),
-      },
-      {
-        target: ['[data-section-card="experience"]', '.preview-scroll [data-section-id="experience"]'],
-        title: 'Add to a section',
-        body: (
-          <p>
-            Open a section and click <strong>Add entry</strong>, then type into its fields: the preview updates as you go. The arrows move an entry up or down. Click
-            any part of the preview to jump to its fields.
-          </p>
-        ),
-        before: () => {
-          showPractice(0);
-          setTab('content');
-          setOpenId('experience');
-        },
-        demo: async (t) => {
-          await t.point(byText('[data-section-card="experience"] .item-list > .btn', 'Add entry'));
-          await t.click(true);
-          const type = (field: 'title' | 'subtitle' | 'location' | 'dates') => (text: string) =>
-            update((d) => {
-              const s = d.sections.find((x) => x.id === 'experience');
-              if (s?.type === 'experience') s.items[s.items.length - 1][field] = text;
-            }, 'tour-type');
-          await t.type(TOUR_JOB.title, type('title'));
-          await t.type(TOUR_JOB.subtitle, type('subtitle'));
-          await t.type(TOUR_JOB.dates, type('dates'));
-          await t.type(TOUR_JOB.location, type('location'));
-          update((d) => {
-            const s = d.sections.find((x) => x.id === 'experience');
-            if (s?.type === 'experience') s.items[s.items.length - 1].bullets = [...TOUR_JOB.bullets];
-          });
-          await t.wait(400);
-          // It's the newest job, so it goes to the top.
-          const moveUp = () =>
-            [...document.querySelectorAll('[data-section-card="experience"] .item')]
-              .find((el) => el.textContent?.includes(TOUR_JOB.title))
-              ?.querySelector<HTMLElement>('[title="Move up"]:not(:disabled)');
-          for (let i = 0; i < 3 && moveUp(); i++) {
-            await t.point(moveUp);
-            await t.click(true);
-          }
-          await t.flash('.preview-scroll [data-section-id="experience"]');
-        },
-      },
-      {
-        target: ['add-section', `.preview-scroll [data-section-id="${TOUR_PROJECTS_ID}"]`],
-        title: 'Add a whole section',
-        body: (
-          <p>
-            <strong>Add section</strong> offers jobs, education, skills, a list, a block of text and more. We picked <strong>Experience &amp; projects</strong> and named
-            it Projects. A new section goes at the end of the last page; you can move it from there.
-          </p>
-        ),
-        before: () => {
-          showPractice(1);
-          setTab('content');
-          setOpenId(null);
-        },
-        demo: async (t) => {
-          await t.point('add-section');
-          await t.click(true);
-          await t.point(byText('.type-option', 'Experience & projects'));
-          await t.click();
-          byText('.add-section .btn', 'Cancel')()?.click();
-          update((d) => {
-            addProjects(d);
-            const s = d.sections.find((x) => x.id === TOUR_PROJECTS_ID);
-            if (s) s.title = '';
-          });
-          setOpenId(TOUR_PROJECTS_ID);
-          await t.wait(300);
-          await t.type('Projects', (text) =>
-            update((d) => {
-              const s = d.sections.find((x) => x.id === TOUR_PROJECTS_ID);
-              if (s) s.title = text;
-            }, 'tour-type'),
-          );
-          await t.flash(`.preview-scroll [data-section-id="${TOUR_PROJECTS_ID}"]`);
-        },
-      },
-      {
-        target: [`[data-chip-section="${TOUR_MOVED_ID}"]`, `.preview-scroll [data-section-id="${TOUR_MOVED_ID}"]`],
-        title: 'Move a section',
-        body: (
-          <p>
-            The <strong>Layout</strong> tab shows each page as rows and columns. Drag a section anywhere, or click it for <strong>Up</strong>, <strong>Down</strong>,{' '}
-            <strong>Other side</strong> and <strong>Move to</strong> another page. Here Languages moves from the sidebar to the main column.
-          </p>
-        ),
-        before: () => {
-          showPractice(2);
-          setTab('layout');
-        },
-        demo: async (t) => {
-          await t.point(`[data-chip-section="${TOUR_MOVED_ID}"] .chip-title`);
-          await t.click(true);
-          await t.point(byText('.popover .btn', 'Other side'));
-          await t.click(true);
-          await t.flash(`.preview-scroll [data-section-id="${TOUR_MOVED_ID}"]`);
-        },
-      },
-      {
-        target: ['[data-tour="layout-page-1"] .sheet-divider', '.preview-scroll .rg-page'],
-        title: 'Change the columns',
-        body: (
-          <p>
-            Drag the line between two columns to resize them: here the left one gets wider. Each row can have its own shape (one column, two equal, or a narrow one on
-            either side); add rows with the buttons under each page.
-          </p>
-        ),
-        before: () => {
-          showPractice(3);
-          setTab('layout');
-        },
-        demo: async (t) => {
-          const divider = '[data-tour="layout-page-1"] .sheet-divider';
-          await t.point(divider);
-          const width = document.querySelector(divider)?.parentElement?.getBoundingClientRect().width ?? 300;
-          await t.drag(width * 0.06, 0, (p) =>
-            update((d) => {
-              for (const row of d.pages[0]?.rows ?? []) if (row.columns.length === 2) row.split = Math.round(32 + 6 * p);
-            }, 'tour-split'),
-          );
-          await t.flash('.preview-scroll .rg-page');
-        },
-      },
-      {
-        target: [byText('.template-card', 'Stone'), '.preview-scroll .rg-page'],
-        title: 'Rearrange it all at once',
-        body: (
-          <p>
-            A <strong>template</strong> lays out the whole resume in one go, with its own fonts and colors. Clicking one only previews it: nothing changes until you
-            click <strong>Apply</strong>. <strong>Match another resume</strong> copies the design of one you’ve already made.
-          </p>
-        ),
-        before: () => {
-          showPractice(4);
-          setTab('templates');
-        },
-        demo: async (t) => {
-          await t.point(byText('.template-card', 'Stone'));
-          await t.click(true);
-          await t.flash('.preview-scroll .rg-page');
-          await t.point(byText('.trial-bar .btn', 'Apply'));
-          await t.wait(900);
-        },
-      },
-      {
-        target: ['footer-card', '.preview-scroll .rg-footer'],
-        title: 'Add a footer',
-        body: (
-          <p>
-            Pick a footer for every page here, or a different one per page on the Layout tab. You can also upload your own image, or write one in HTML or SVG. Here:
-            mountains.
-          </p>
-        ),
-        before: () => {
-          showPractice(4);
-          setTab('design');
-        },
-        demo: async (t) => {
-          await t.point('[data-tour="footer-card"] select');
-          await t.click();
-          update(addFooter);
-          await t.wait(300);
-          await t.flash('.preview-scroll .rg-footer');
-        },
-      },
-      {
-        target: ['.preview-scroll .preview-page:first-child [data-section-id="experience"]', '.preview-page + .preview-page .rg-page'],
-        title: 'Split a section across pages',
-        body: (
-          <>
-            <p>
-              Page 1 is too full now, so it’s outlined in red. Hover between two items of a section in the preview and click <strong>Continue on next page</strong>:
-              the rest carries on at the top of the next page, headed “(continued)”.
-            </p>
-            <p>
-              Hover that heading for <strong>Join back</strong> to undo it. On a full page, “Move it to the next page” on the Layout tab splits things for you.
-            </p>
-          </>
-        ),
-        before: () => {
-          showPractice(5);
-          setTab('content');
-          setOpenId(null);
-        },
-        demo: async (t) => {
-          const items = () => document.querySelectorAll('.preview-scroll .preview-page:first-child [data-section-id="experience"] [data-item]');
-          // Between the second and third jobs.
-          await t.hover(() => items()[2], 'top');
-          await t.wait(500);
-          await t.point('.split-tool--split button');
-          await t.click(true);
-          await t.wait(400);
-          await t.flash('.preview-page + .preview-page [data-section-id="experience"]');
-          await t.hover('.preview-page + .preview-page [data-section-id="experience"] .rg-heading');
-          await t.point('.split-tool--join button');
-          await t.wait(1400);
-        },
-      },
-      {
-        target: ['.library-actions .btn--primary', '.library-list'],
-        title: 'Keep a version for each job',
-        body: (
-          <p>
-            The <strong>Resumes</strong> tab is your library: every resume you make, together. <strong>Make a copy for a job</strong> copies the open resume, notes what
-            it’s for, and remembers which one it came from.
-          </p>
-        ),
-        before: () => {
-          const run = tourRun.current;
-          if (run.copy) libraryRef.current.remove(run.copy);
-          run.copy = null;
-          showPractice(6);
-          setTab('resumes');
-        },
-        demo: async (t) => {
-          await t.point('.library-actions .btn--primary');
-          await t.click(true);
-          await t.wait(300);
-          await t.point('.dialog input[type="text"]');
-          await t.typeInto('.dialog input[type="text"]', 'Practice – Acme Controls Engineer');
-          const madeFor = () => document.querySelectorAll('.dialog input[type="text"]')[1];
-          await t.point(madeFor);
-          await t.typeInto(madeFor, 'Controls Engineer at Acme');
-          await t.point(byText('.dialog .btn--primary', 'Make copy'));
-          await t.click(true);
-          await t.wait(400);
-          const run = tourRun.current;
-          const active = libraryRef.current.activePath;
-          if (active !== run.practice) run.copy = active;
-          await t.flash('.library-list');
-        },
-      },
-      {
-        target: ['[data-section-card="summary"]', '.preview-scroll [data-section-id="summary"]', '.preview-scroll [data-section-id="header"]'],
-        title: 'Change the copy',
-        body: (
-          <p>
-            Now tailor the copy to the job: here a sharper headline and summary. The practice resume it came from stays as it was; switch between them on the Resumes
-            tab.
-          </p>
-        ),
-        before: () => {
-          const run = tourRun.current;
-          const lib = libraryRef.current;
-          if (!run.copy && run.practice) run.copy = lib.duplicate(run.practice, { title: 'Practice – Acme Controls Engineer', target: 'Controls Engineer at Acme', folder: '', notes: '' });
-          else if (run.copy) lib.open(run.copy);
-          // Start from the practice resume's wording, so the step can be watched again.
-          const start = run.start;
-          update((d) => {
-            const summary = d.sections.find((s) => s.type === 'text');
-            const original = start?.sections.find((s) => s.type === 'text');
-            if (summary?.type === 'text' && original?.type === 'text') summary.body = original.body;
-            if (start) d.profile.headline = start.profile.headline;
-          });
-          setTab('content');
-          setOpenId('summary');
-        },
-        demo: async (t) => {
-          await t.point('[data-section-card="summary"] textarea');
-          await t.type(TOUR_SUMMARY, (text) =>
-            update((d) => {
-              const s = d.sections.find((x) => x.type === 'text');
-              if (s?.type === 'text') s.body = text;
-            }, 'tour-type'),
-          );
-          await t.point('.preview-scroll [data-section-id="header"]');
-          await t.type(TOUR_HEADLINE, (text) => update((d) => void (d.profile.headline = text), 'tour-type'));
-          await t.flash('.preview-scroll [data-section-id="header"]');
-        },
-      },
-      {
-        target: 'file',
-        title: 'Save it on your computer',
-        body: (
-          <ul>
-            <li>Everything saves in this browser as you type.</li>
-            <li>
-              <strong>File → Save this resume as a file</strong> downloads it as a <code>.resume.json</code> file to keep, back up or send. <strong>Download library</strong>{' '}
-              saves every resume in one file.
-            </li>
-            <li>
-              Later, on any computer: <strong>File → Open file</strong>, or drop the file onto this page, and carry on editing.
-            </li>
-          </ul>
-        ),
-        before: () => {
-          setTab('content');
-          setOpenId(null);
-        },
-        demo: async (t) => {
-          await t.point('[data-tour="file"] > button');
-          await t.click(true);
-          await t.point(byText('.menu-item', 'Save this resume as a file'));
-          await t.wait(900);
-          await t.point(byText('.menu-item', 'Download library'));
-          await t.wait(900);
-          await t.point(byText('.menu-item', 'Open file'));
-          await t.wait(900);
-          await t.point('[data-tour="file"] > button');
-          await t.click(true);
-        },
-      },
-      {
-        target: '.library-place',
-        title: 'Or work from a folder',
-        body: (
-          <p>
-            In Chrome or Edge, <strong>Set up a folder</strong> keeps every resume as a file in a folder on your computer, and edits save straight into it. Handy for
-            backups, git, or letting an AI agent edit your resume: its changes show up here.
-          </p>
-        ),
-        before: () => setTab('resumes'),
-        demo: async (t) => {
-          await t.point(byText('.library-place .btn', 'Set up a folder'));
-          await t.wait(900);
-        },
-      },
-      {
-        target: 'download',
-        title: 'Download your resume',
-        body: <p>A PDF in one click. Print to PDF gives the sharpest text, and you can also export a web page for your site.</p>,
-        before: () => setTab('content'),
-        demo: async (t) => {
-          await t.point('[data-tour="download"] > button');
-          await t.click(true);
-          await t.point(byText('.menu-item', 'PDF'));
-          await t.wait(800);
-          await t.point(byText('.menu-item', 'Print to PDF'));
-          await t.wait(800);
-          await t.point('[data-tour="download"] > button');
-          await t.click(true);
-        },
-      },
-      {
-        target: 'help',
-        title: 'That’s the tour',
-        body: <p>See it again any time from this button. Keep the two practice resumes to play with, or remove them and go back to your own.</p>,
-        choices: [
-          { label: 'Remove them', primary: true, run: () => endTour(false) },
-          { label: 'Keep them', run: () => endTour(true) },
-        ],
-      },
-    ],
-    [setTab, showPractice, update, endTour],
-  );
-
-  // Load the fonts the resume uses.
-  const fontsUrl = googleFontsUrl([doc.theme.font, doc.theme.headingFont]);
-  useEffect(() => {
-    if (!fontsUrl) return;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    // Lets the PDF export read and embed the font files.
-    link.crossOrigin = 'anonymous';
-    link.href = fontsUrl;
-    document.head.appendChild(link);
-    return () => link.remove();
-  }, [fontsUrl]);
+  // ---- Fitting pages ---------------------------------------------------------
 
   useEffect(() => {
     if (!fitRounds) return;
     const frame = requestAnimationFrame(() => {
       const root = printRoot.current;
-      const draft = structuredClone(shown);
+      const draft = structuredClone(doc);
       const changed = !!root && fitPages(draft, measurePages(root));
-      if (changed) {
-        if (trial) setTrial({ ...trial, doc: draft });
-        else update(() => draft, 'autofit');
-      }
+      if (changed) update(() => draft, fitKey.current);
       setFitRounds(changed ? fitRounds - 1 : 0);
     });
     return () => cancelAnimationFrame(frame);
-  }, [fitRounds, shown, trial, update]);
+  }, [fitRounds, doc, update]);
 
-  const autoFit = useCallback(() => setFitRounds(15), []);
+  const autoFit = useCallback(() => {
+    fitKey.current = `fit-${Date.now()}`;
+    setFitRounds(FIT_ROUNDS);
+  }, []);
 
-  // ---- Trying templates ------------------------------------------------------
+  /** Make a change that moves things about, then move whatever no longer fits to the next page. */
+  const reflow = useCallback(
+    (fn: Updater) => {
+      autoFit();
+      update(fn, fitKey.current);
+    },
+    [autoFit, update],
+  );
 
-  const tryTemplate = (templateId: string, keepLayout: boolean) => {
-    setTrial({ templateId, base: doc, doc: keepLayout ? applyTemplate(doc, templateId) : arrangeLayout(doc, templateId) });
-    // A new arrangement may not fit the pages yet; fit the trial like a real change.
-    if (!keepLayout) setFitRounds(15);
-  };
-
-  const applyTrial = () => {
-    if (!trial) return;
-    const applied = trial.doc;
-    setTrial(null);
-    update(() => applied);
-    notify(`Applied the ${TEMPLATES.find((t) => t.id === trial.templateId)?.name ?? ''} template.`, true);
-  };
+  // ---- Copying a design --------------------------------------------------------
 
   /** The other resumes, named by file too when titles repeat. */
   const otherResumes = sortedPaths(library.lib)
@@ -665,8 +211,7 @@ export default function App() {
   const copyDesign = (path: string) => {
     const source = library.lib.files[path];
     if (!source) return;
-    setTrial(null);
-    update((d) => {
+    reflow((d) => {
       // Lay the content out with the other resume's template, then take its exact look.
       const next = arrangeLayout(d, source.theme.template);
       next.theme = structuredClone(source.theme);
@@ -675,7 +220,6 @@ export default function App() {
       });
       return next;
     });
-    setFitRounds(15);
     notify(`Matched the design of “${source.title}”.`, true);
   };
 
@@ -683,7 +227,7 @@ export default function App() {
 
   const saveJson = useCallback(() => {
     downloadFile(`${fileStem(doc)}.resume.json`, serializeResumeFile(doc), 'application/json');
-    notify('Saved this resume to your downloads. Open it later with File → Open file.');
+    notify('Saved this resume to your downloads. To edit it later, click the resume’s name, then Open a file.');
   }, [doc, notify]);
 
   const readFile = (file: File) => {
@@ -701,7 +245,8 @@ export default function App() {
   const confirmOpen = () => {
     if (!pending) return;
     setPending(null);
-    setOpenId(null);
+    setFocus(NOTHING);
+    setManaging(false);
     if (pending.kind === 'resume') {
       openOrAdd(pending.doc);
       notify(`Opened ${pending.fileName}.`);
@@ -713,8 +258,9 @@ export default function App() {
 
   const startNew = (kind: 'blank' | 'sample') => {
     addAndOpen(kind === 'blank' ? blankDocument() : sampleDocument());
-    setOpenId(kind === 'blank' ? 'profile' : null);
-    setTab('content');
+    setFocus(kind === 'blank' ? { section: 'profile', item: null } : NOTHING);
+    setView('write');
+    setManaging(false);
     notify(kind === 'blank' ? 'Added a blank resume.' : 'Added the sample resume.');
   };
 
@@ -760,18 +306,18 @@ export default function App() {
     if (!root || pdfProgress) return;
     setPdfProgress('Preparing PDF…');
     try {
-      const { buildPdf } = await import('./export/exportPdf');
+      const { buildPdf } = await import('./export/pdf/buildPdf');
       const blob = await buildPdf(root, doc.profile.name ? `${doc.profile.name} – Resume` : doc.title, (page, total) =>
         setPdfProgress(`Making PDF: page ${page} of ${total}…`),
       );
       downloadFile(`${fileStem(doc)}.pdf`, blob, 'application/pdf');
       notify(
         overflowPages.length
-          ? `Downloaded the PDF. Page ${overflowPages.join(', ')} has content cut off; fix it on the Layout tab.`
-          : 'Downloaded the PDF. For the sharpest text, use Download → Print to PDF.',
+          ? `Downloaded the PDF. Page ${overflowPages.join(', ')} has content cut off; use “Move it to the next page” to fix it.`
+          : 'Downloaded the PDF.',
       );
     } catch {
-      showError("Couldn't make the PDF here. Use Download → Print to PDF instead.");
+      showError("Couldn't make the PDF here. Use Print… (the arrow beside Download PDF) and save as PDF instead.");
     } finally {
       setPdfProgress(null);
     }
@@ -842,16 +388,41 @@ export default function App() {
     notify(`${section.title || 'The section'} is back together on page ${first.page + 1}.`, true);
   };
 
-  const editSection = (id: string) => {
-    setTab('content');
-    setOpenId(id);
+  /** Open the form for something on the page. */
+  const edit = (section: string, item: string | null = null) => {
+    const target = findSection(doc, section);
+    const details = target?.type === 'header' || target?.type === 'contact';
+    const from = item && target ? item : itemToOpen(target, phone);
+    setView('write');
+    setFocus(details ? { section: 'profile', item: null } : { section, item: from });
+  };
+
+  // On a phone an open section fills the screen, and so does a job in it. The way back goes up one level.
+  const openSection = doc.sections.find((s) => s.id === focus.section);
+  const drilled = phone && view === 'write' && (focus.section === 'profile' || !!openSection);
+  const openItems = openSection ? sectionItems(openSection) : [];
+  const inItem = openItems.length > 1 && openItems.some((i) => i.id === focus.item);
+  const back = () => setFocus(inItem ? { ...focus, item: null } : NOTHING);
+  // Each screen starts at its top.
+  const editorScroll = useRef<HTMLDivElement>(null);
+  const screen = drilled ? `${focus.section}/${focus.item}` : view;
+  useLayoutEffect(() => {
+    if (phone) editorScroll.current?.scrollTo(0, 0);
+  }, [phone, screen]);
+
+  const setPaper = (paper: ResumeDocument['paper']) => {
+    if (paper === doc.paper) return;
+    reflow((d) => {
+      d.paper = paper;
+      gatherPages(d);
+    });
   };
 
   const saved = library.saveState;
   const where = library.place.kind === 'folder' ? `“${library.place.name}”` : 'browser';
   const saveLabel =
-    saved === 'failed' ? `Not saved in ${where}` : saved === 'conflict' ? 'Changed in the folder' : saved === 'saving' ? 'Saving…' : `Saved in ${where}`;
-  const overflowPages = shown.pages.map((p, i) => (overflow[p.id] !== undefined ? i + 1 : 0)).filter(Boolean);
+    saved === 'failed' ? `Not saved in ${where}` : saved === 'conflict' ? 'Changed in the folder' : saved === 'saving' ? 'Saving…' : 'Saved';
+  const overflowPages = doc.pages.map((p, i) => (overflow[p.id] !== undefined ? i + 1 : 0)).filter(Boolean);
 
   return (
     <>
@@ -873,74 +444,82 @@ export default function App() {
           if (file) readFile(file);
         }}
       >
-        <header className="topbar">
-          <div className="brand">
-            <FileText size={18} />
-            <span>Resume Builder</span>
-          </div>
-          <a className="home-link" href={__HOME_URL__} title={`Back to ${HOME_LABEL}`}>
-            {HOME_LABEL}
-            <ArrowUpRight size={13} />
-          </a>
-          {viewOnly ? (
-            <span className="view-title">{doc.profile.name || doc.title}</span>
+        <style>{pageRule(doc.paper)}</style>
+        <header className={`topbar${viewOnly ? ' topbar--view' : ''}`}>
+          {drilled ? (
+            <button type="button" className="back-btn" onClick={back}>
+              <ChevronLeft size={20} />
+              <span>{inItem && openSection ? sectionName(openSection) : 'All sections'}</span>
+            </button>
           ) : (
             <>
-              <input
-                className="title-input"
-                value={doc.title}
-                aria-label="Resume name"
-                onChange={(e) => update((d) => void (d.title = e.target.value), 'title')}
-                onBlur={() => !doc.title.trim() && update((d) => void (d.title = 'My resume'))}
-              />
-              <div className="topbar-group" data-tour="undo">
-                <button type="button" className="icon-btn" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!canUndo} onClick={undo}>
-                  <Undo2 size={17} />
-                </button>
-                <button type="button" className="icon-btn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled={!canRedo} onClick={redo}>
-                  <Redo2 size={17} />
-                </button>
-              </div>
-              <span
-                className={`save-status save-status--${saved === 'conflict' ? 'failed' : saved}`}
-                title={library.place.kind === 'folder' ? 'Edits save straight into the folder.' : 'Your resumes are kept in this browser. Use File → Download library to keep a file.'}
-              >
-                {saveLabel}
-              </span>
+              <div className="brand">Resume Builder</div>
+              {viewOnly ? (
+                <span className="view-title">{doc.profile.name || doc.title}</span>
+              ) : (
+                <>
+                  <ResumeSwitcher
+                    library={library}
+                    title={doc.title}
+                    onNew={() => startNew('blank')}
+                    onCopy={() => setCopying(true)}
+                    onOpenFile={() => fileInput.current?.click()}
+                    onManage={() => setManaging(true)}
+                    onHelp={phone ? () => setTouring(true) : undefined}
+                  />
+                  <span
+                    className={`save-status save-status--${saved === 'conflict' ? 'failed' : saved}`}
+                    title={library.place.kind === 'folder' ? `Edits save straight into the folder ${where}.` : 'Your resumes are kept in this browser, on this computer. Click the name to back them up.'}
+                  >
+                    {saveLabel}
+                  </span>
+                </>
+              )}
             </>
+          )}
+          {!viewOnly && !phone && (
+            <div className="view-switch">
+              <Segmented label="What to edit" value={view === 'look' ? 'look' : 'write'} options={VIEWS} onChange={setView} />
+            </div>
           )}
           <div className="topbar-group topbar-right">
             {!viewOnly && (
-              <button type="button" className="icon-btn" title="Show the tour" aria-label="Show the tour" data-tour="help" onClick={() => setTouring(true)}>
-                <CircleHelp size={18} />
-              </button>
+              <div className="topbar-group" data-tour="undo">
+                <button type="button" className="icon-btn" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!canUndo} onClick={undo}>
+                  <Undo2 size={18} />
+                </button>
+                <button type="button" className="icon-btn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled={!canRedo} onClick={redo}>
+                  <Redo2 size={18} />
+                </button>
+              </div>
             )}
-            {!viewOnly && (
-              <Menu label="File" tour="file">
-                <MenuItem icon={<FilePlus size={16} />} onClick={() => startNew('blank')}>New blank resume</MenuItem>
-                <MenuItem icon={<FileText size={16} />} onClick={() => startNew('sample')}>Add the sample resume</MenuItem>
-                <MenuItem icon={<FolderOpen size={16} />} hint="Ctrl+O" onClick={() => fileInput.current?.click()}>Open file…</MenuItem>
-                <MenuItem icon={<FileJson size={16} />} hint={library.place.kind === 'folder' ? undefined : 'Ctrl+S'} onClick={saveJson}>Save this resume as a file</MenuItem>
-                <MenuItem icon={<LibraryIcon size={16} />} onClick={library.downloadLibrary}>Download library (all resumes)</MenuItem>
-                <MenuSeparator label="Folder" />
-                {library.place.kind === 'folder' ? (
-                  <MenuItem icon={<FolderX size={16} />} onClick={library.disconnect}>Close folder “{library.place.name}”</MenuItem>
-                ) : canUseFolders() ? (
-                  <>
-                    <MenuItem icon={<FolderPlus size={16} />} onClick={() => chooseFolder('setup')}>Set up a resume folder…</MenuItem>
-                    <MenuItem icon={<FolderInput size={16} />} onClick={() => chooseFolder('open')}>Open resume folder…</MenuItem>
-                  </>
-                ) : (
-                  <MenuItem icon={<FolderPlus size={16} />} disabled onClick={() => undefined}>Folders need Chrome or Edge</MenuItem>
-                )}
-              </Menu>
+            {!viewOnly && !phone && (
+              <>
+                <button type="button" className="icon-btn" title="Show the tour" aria-label="Show the tour" data-tour="help" onClick={() => setTouring(true)}>
+                  <CircleHelp size={18} />
+                </button>
+                <Menu label={paperSize(doc.paper).label} title="Paper size" tour="paper">
+                  {PAPERS.map((p) => (
+                    <MenuItem key={p.id} hint={p.size} checked={p.id === doc.paper} onClick={() => setPaper(p.id)}>
+                      {p.label}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              </>
             )}
-            <Menu label="Download" primary={!viewOnly} tour="download" icon={<Download size={16} />}>
-              <MenuItem icon={<FileDown size={16} />} onClick={savePdf}>PDF</MenuItem>
-              <MenuItem icon={<Printer size={16} />} hint="Ctrl+P" onClick={requestPdf}>Print to PDF (sharpest text)</MenuItem>
-              <MenuItem icon={<FileCode size={16} />} onClick={saveHtml}>HTML web page</MenuItem>
-              <MenuItem icon={<FileJson size={16} />} onClick={saveJson}>Resume file (to edit later)</MenuItem>
-            </Menu>
+            {!drilled && (
+              <div className="download" data-tour="download">
+                <button type="button" className={`btn${viewOnly ? '' : ' btn--primary'}`} onClick={savePdf} disabled={!!pdfProgress}>
+                  {phone ? 'PDF' : 'Download PDF'}
+                </button>
+                <Menu label="" title="Other ways to save it" primary={!viewOnly}>
+                  <MenuItem icon={<FileDown size={16} />} onClick={savePdf}>PDF</MenuItem>
+                  <MenuItem icon={<Printer size={16} />} hint="Ctrl+P" onClick={requestPdf}>Print…</MenuItem>
+                  <MenuItem icon={<FileCode size={16} />} onClick={saveHtml}>Web page</MenuItem>
+                  <MenuItem icon={<FileJson size={16} />} onClick={saveJson}>File to edit later</MenuItem>
+                </Menu>
+              </div>
+            )}
             {viewOnly && (
               <button type="button" className="btn btn--primary" onClick={() => startEditing()}>
                 <Pencil size={15} /> Edit in the builder
@@ -960,46 +539,61 @@ export default function App() {
           </div>
         )}
 
-        <main className={`workspace${viewOnly ? ' workspace--view' : ''}`}>
+        <main className={`workspace${viewOnly ? ' workspace--view' : ''} show-${view}`}>
           {loadingShared && <div className="loading-cover">Opening resume…</div>}
           {!viewOnly && (
             <aside className="editor" data-tour="editor">
-              <nav className="tabs" role="tablist">
-                {(Object.keys(TAB_LABELS) as Tab[]).map((t) => (
-                  <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'is-active' : ''} onClick={() => setTab(t)} data-tour={t === 'resumes' ? 'resumes-tab' : undefined}>
-                    {TAB_LABELS[t]}
-                    {t === 'layout' && overflowPages.length > 0 && <span className="tab-dot" title="A page has content cut off" />}
-                  </button>
-                ))}
-              </nav>
-              <div className="editor-scroll">
-                {tab === 'resumes' && <LibraryPanel library={library} doc={doc} update={update} onNew={() => startNew('blank')} onPickFolder={chooseFolder} />}
-                {tab === 'content' && <ContentPanel doc={doc} update={update} openId={openId} setOpenId={setOpenId} notify={notify} />}
-                {tab === 'layout' && <LayoutPanel doc={doc} update={update} overflow={overflow} onEditSection={editSection} onAutoFit={autoFit} notify={notify} />}
-                {tab === 'templates' && (
-                  <TemplatesPanel
+              <div className="editor-scroll" ref={editorScroll}>
+                {view === 'look' ? (
+                  <LookPanel
                     doc={doc}
-                    trialId={trial?.templateId ?? null}
-                    onTry={tryTemplate}
-                    onApplyTrial={applyTrial}
-                    onCancelTrial={() => setTrial(null)}
+                    update={update}
+                    reflow={reflow}
+                    notify={notify}
+                    onEditSection={edit}
+                    extra={extra}
+                    setExtra={setExtra}
                     others={otherResumes}
                     onCopyDesign={copyDesign}
+                    phone={phone}
                   />
+                ) : (
+                  <WritePanel doc={doc} update={update} reflow={reflow} focus={focus} setFocus={setFocus} notify={notify} phone={phone} />
                 )}
-                {tab === 'design' && <DesignPanel doc={doc} update={update} />}
               </div>
+              {overflowPages.length > 0 && (
+                <div className="overflow-bar" role="status">
+                  <TriangleAlert size={16} />
+                  <span>
+                    {overflowPages.length === 1 ? `Page ${overflowPages[0]} is` : `Pages ${overflowPages.join(', ')} are`} too full, so the end is cut off.
+                  </span>
+                  <button type="button" className="btn btn--sm" onClick={autoFit}>Move it to the next page</button>
+                </div>
+              )}
             </aside>
           )}
           <Preview
-            doc={shown}
+            doc={doc}
             overflow={viewOnly ? {} : overflow}
-            selectedId={!viewOnly && tab === 'content' ? openId : null}
-            onSelectSection={viewOnly ? undefined : editSection}
-            onSplit={viewOnly || trial ? undefined : splitAt}
-            onJoin={viewOnly || trial ? undefined : joinBack}
+            selectedId={!viewOnly && view !== 'look' ? focus.section : null}
+            selectedItem={focus.item}
+            onSelect={viewOnly ? undefined : edit}
+            onAutoFit={autoFit}
+            onSplit={viewOnly ? undefined : splitAt}
+            onJoin={viewOnly ? undefined : joinBack}
           />
         </main>
+
+        {!viewOnly && phone && (
+          <nav className="bottom-nav" aria-label="View">
+            {PHONE_VIEWS.map((v) => (
+              <button key={v.id} type="button" data-tour={`nav-${v.id}`} className={view === v.id ? 'is-active' : ''} aria-current={view === v.id} onClick={() => (v.id === view ? setFocus(NOTHING) : setView(v.id))}>
+                {v.label}
+                {v.id === 'page' && overflowPages.length > 0 && <span className="tab-dot" title="A page has content cut off" />}
+              </button>
+            ))}
+          </nav>
+        )}
 
         <input
           ref={fileInput}
@@ -1046,6 +640,22 @@ export default function App() {
             {pending.kind === 'library' && pending.skipped.length > 0 && (
               <p className="notice notice--warn">{pending.skipped.length} entries in the file couldn't be read and will be skipped: {pending.skipped.join(', ')}.</p>
             )}
+          </Dialog>
+        )}
+
+        {copying && <CopyDialog library={library} doc={doc} onClose={() => setCopying(false)} />}
+
+        {managing && (
+          <Dialog title="Your resumes" wide onClose={() => setManaging(false)} actions={<button type="button" className="btn btn--primary" onClick={() => setManaging(false)}>Done</button>}>
+            <LibraryPanel library={library} doc={doc} update={update} onNew={() => startNew('blank')} onCopy={() => { setManaging(false); setCopying(true); }} onPickFolder={chooseFolder} />
+            <div className="manage-foot">
+              <button type="button" className="link-btn" onClick={() => startNew('sample')}>
+                <FilePlus size={14} /> Add the sample resume
+              </button>
+              <a className="link-btn" href={__HOME_URL__}>
+                {HOME_LABEL} <ArrowUpRight size={13} />
+              </a>
+            </div>
           </Dialog>
         )}
 
@@ -1132,7 +742,7 @@ export default function App() {
             <p>Your browser’s print dialog makes a sharp PDF with selectable text and working links. In the dialog:</p>
             <ol className="steps">
               <li>Set <strong>Destination</strong> to <strong>Save as PDF</strong>.</li>
-              <li>Set <strong>Margins</strong> to <strong>None</strong> and paper size to <strong>A4</strong>.</li>
+              <li>Set <strong>Margins</strong> to <strong>None</strong> and paper size to <strong>{paperSize(doc.paper).label}</strong>.</li>
               <li>Turn on <strong>Background graphics</strong> so colors show.</li>
             </ol>
             <label className="checkbox">
@@ -1190,7 +800,7 @@ export default function App() {
 
       {/* Unscaled copy used for printing and for measuring page overflow. */}
       <div id="print-root" ref={printRoot} aria-hidden="true">
-        <ResumeView doc={shown} />
+        <ResumeView doc={doc} />
       </div>
     </>
   );

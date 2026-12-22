@@ -39,14 +39,21 @@ export function serializeDocument(doc: ResumeDocument): string {
   return JSON.stringify({ ...doc, schema: SCHEMA_ID, version: SCHEMA_VERSION }, null, 2);
 }
 
+/** Letters that don't come apart into a plain letter and an accent. Upload forms are fussy about file names. */
+const PLAIN_LETTERS: Record<string, string> = {
+  Ł: 'L', ł: 'l', Ø: 'O', ø: 'o', Đ: 'D', đ: 'd', Ð: 'D', ð: 'd', Þ: 'Th', þ: 'th', ß: 'ss', Æ: 'Ae', æ: 'ae', Œ: 'Oe', œ: 'oe', ı: 'i',
+};
+
 /** A safe file name stem like "jane-doe-resume". */
 export function fileStem(doc: ResumeDocument): string {
-  const base = doc.profile.name || doc.title || 'resume';
+  const base = (doc.profile.name || doc.title || 'resume').replace(/[ŁłØøĐđÐðÞþßÆæŒœı]/g, (c) => PLAIN_LETTERS[c] ?? c);
   const slug = base
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    // Put letters back together that aren't an accent on a base letter (Korean).
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '');
   return slug.includes('resume') ? slug : `${slug || 'my'}-resume`;
 }

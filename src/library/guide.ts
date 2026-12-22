@@ -60,7 +60,7 @@ File names are lowercase-with-dashes and end in \`.resume.json\`.
    the person instead of writing it.
 5. Keep the same number of pages unless asked. The builder shows a red outline
    on a page whose content no longer fits; tell the person to open the resume and
-   use Layout → "Move it to the next page" if your edit made a page overflow.
+   use click "Move it to the next page" if your edit made a page overflow.
 
 ## The format
 
@@ -71,6 +71,7 @@ schema: "resume-generator"     always this value
 version: 2                     always 2
 id, title, updatedAt
 meta: { basedOn, target, notes }
+paper: "letter" | "a4"        paper size
 profile: { name, headline, email, phone, location, website, linkedin, github }
 sections: Section[]            the content
 pages: Page[]                  where each section appears
@@ -105,12 +106,12 @@ ${variants}
 
 ### Pages (layout)
 
-\`pages\` is a list of A4 pages. Each page has \`id\`, \`footer\` and \`rows\`.
+\`pages\` is a list of pages, each one sheet of \`paper\`. Each page has \`id\`, \`footer\` and \`rows\`.
 A row has \`id\`, \`columns\` (one or two lists of placements), \`split\` (width of the
 left column in percent, 15–85) and \`shade\` (\`none\`, \`left\` or \`right\`: which
 column gets the sidebar background; only for two columns).
 
-A placement \`{ id, sectionId, from?, to? }\` puts a section in a column.
+A placement \`{ id, sectionId, from?, to?, fromLine?, toLine? }\` puts a section in a column.
 \`from\`/\`to\` show only items \`from\`..\`to - 1\` (0-based), which is how a long section
 is split across pages: e.g. \`{ "sectionId": "exp", "to": 2 }\` on page 1 and
 \`{ "sectionId": "exp", "from": 2 }\` on page 2.
@@ -156,13 +157,13 @@ Resumes made with [Resume Builder](${APP_URL}). Each resume is one file under
 
 ## Editing
 
-Open ${APP_URL} in Chrome or Edge, then **File → Open resume folder…** and choose
+Open ${APP_URL} in Chrome or Edge, click the resume’s name at the top, then **Rename, delete, back up… → Open a folder…** and choose
 this folder. The builder saves your edits straight into these files, and picks up
 changes made here by other programs (an AI agent, a text editor, \`git pull\`)
 when you switch back to it.
 
-In other browsers, use the library file instead: **File → Open file…**, and
-**File → Download library** to save it again.
+In other browsers, use the library file instead: click the name, then **Open a file**, and
+**Rename, delete, back up… → Download all** to save it again.
 
 To tailor a resume for a job: open the **Resumes** tab, choose **Make a copy** on
 the resume to start from, and name it for the job. The copy remembers which resume

@@ -87,13 +87,17 @@ export type Section =
 /**
  * A section placed on a page. `from`/`to` show only part of the section's
  * items (0-based, `to` exclusive), which is how a long section is split
- * across pages.
+ * across pages. When one job is longer than a page it can be split too:
+ * `fromLine` skips that many bullets of the first item shown, and `toLine`
+ * shows only that many of the last one's.
  */
 export interface Placement {
   id: string;
   sectionId: string;
   from?: number;
   to?: number;
+  fromLine?: number;
+  toLine?: number;
 }
 
 export type Shade = 'none' | 'left' | 'right';
@@ -128,7 +132,7 @@ export interface Page {
   footer: FooterType;
 }
 
-export type HeadingStyle = 'underline' | 'bar' | 'caps' | 'plain' | 'boxed';
+export type HeadingStyle = 'underline' | 'bar' | 'caps' | 'plain' | 'boxed' | 'margin' | 'topline' | 'ruled';
 
 export interface Theme {
   /** Id of the design template this theme started from. */
@@ -165,6 +169,8 @@ export interface ResumeMeta {
   notes: string;
 }
 
+export type Paper = 'letter' | 'a4';
+
 export interface ResumeDocument {
   schema: typeof SCHEMA_ID;
   version: typeof SCHEMA_VERSION;
@@ -173,6 +179,8 @@ export interface ResumeDocument {
   title: string;
   updatedAt: string;
   meta: ResumeMeta;
+  /** The paper it's laid out for. Files from before there was a choice are A4. */
+  paper: Paper;
   profile: Profile;
   sections: Section[];
   pages: Page[];

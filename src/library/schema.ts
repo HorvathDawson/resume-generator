@@ -1,3 +1,4 @@
+import { PAPERS } from '../model/paper';
 import { FOOTERS, HEADING_STYLES, SECTION_VARIANTS } from '../model/variants';
 import { SCHEMA_ID, SCHEMA_VERSION } from '../model/types';
 import type { SectionType } from '../model/types';
@@ -68,7 +69,7 @@ const section = {
 const placement = {
   type: 'object',
   required: ['id', 'sectionId'],
-  properties: { id, sectionId: id, from: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 0 } },
+  properties: { id, sectionId: id, from: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 0 }, fromLine: { type: 'integer', minimum: 0 }, toLine: { type: 'integer', minimum: 0 } },
 };
 
 export const RESUME_SCHEMA = {
@@ -92,6 +93,7 @@ export const RESUME_SCHEMA = {
         notes: str,
       },
     },
+    paper: { enum: PAPERS.map((p) => p.id), description: 'Paper size. A file without it is A4.' },
     profile: {
       type: 'object',
       properties: { name: str, headline: str, email: str, phone: str, location: str, website: str, linkedin: str, github: str },

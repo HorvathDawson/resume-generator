@@ -93,7 +93,9 @@ export function splitPlacement(doc: ResumeDocument, placementId: string, at: num
   const p = doc.pages[loc.page].rows[loc.row].columns[loc.col][loc.index];
   const rest: Placement = { ...newPlacement(p.sectionId), from: at };
   if (p.to !== undefined) rest.to = p.to;
+  if (p.toLine !== undefined) rest.toLine = p.toLine;
   p.to = at;
+  delete p.toLine;
   if (doc.pages.length <= loc.page + 1) {
     const page = newPage();
     const source = doc.pages[loc.page];
@@ -109,7 +111,7 @@ export function splitPlacement(doc: ResumeDocument, placementId: string, at: num
   row.columns[Math.min(loc.col, row.columns.length - 1)].unshift(rest);
 }
 
-/** What is being dragged in the Layout tab: a placement already on a page, or a section not on any page. */
+/** What is being dragged in “Columns and pages”: a placement already on a page, or a section not on any page. */
 export type DragItem = { placementId: string } | { sectionId: string };
 
 /**
@@ -160,7 +162,7 @@ export function sectionParts(doc: ResumeDocument, sectionId: string, total: numb
       ),
     ),
   );
-  return parts.sort((a, b) => a.from - b.from || a.page - b.page);
+  return parts.sort((a, b) => a.from - b.from || a.page - b.page || a.to - b.to);
 }
 
 /** Undo splitting: this placement shows the whole section again and the other parts are removed. */
@@ -170,9 +172,17 @@ export function joinParts(doc: ResumeDocument, placementId: string): void {
   const p = doc.pages[loc.page].rows[loc.row].columns[loc.col][loc.index];
   for (const page of doc.pages) {
     for (const row of page.rows) {
-      row.columns = row.columns.map((c) => c.filter((x) => x === p || x.sectionId !== p.sectionId || (x.from === undefined && x.to === undefined)));
+      row.columns = row.columns.map((c) => c.filter((x) => x === p || x.sectionId !== p.sectionId || (x.from === undefined && x.to === undefined && x.fromLine === undefined)));
     }
   }
   delete p.from;
   delete p.to;
+  delete p.fromLine;
+  delete p.toLine;
+}
+
+/** Change the accent, keeping the sidebar's in step unless it was set separately. */
+export function setAccent(d: ResumeDocument, color: string): void {
+  if (d.theme.shadeAccent === d.theme.accent) d.theme.shadeAccent = color;
+  d.theme.accent = color;
 }

@@ -47,23 +47,10 @@ export function TextArea({ label, value, onChange, placeholder, hint, rows = 3 }
   );
 }
 
-/** One list item per line. Blank lines are kept while typing and skipped when rendering. */
-export function LinesField({ label, value, onChange, placeholder, hint }: Omit<TextProps, 'value' | 'onChange'> & { value: string[]; onChange: (v: string[]) => void }) {
-  return (
-    <TextArea
-      label={label}
-      hint={hint ?? 'One per line'}
-      placeholder={placeholder}
-      value={value.join('\n')}
-      onChange={(t) => onChange(t.split('\n'))}
-    />
-  );
-}
-
 const parseCommas = (t: string) => t.split(',').map((s) => s.trim()).filter(Boolean);
 
 /** Comma separated values. Keeps the raw text locally so typing ", " isn't eaten. */
-export function CommaField({ label, value, onChange, placeholder, hint }: Omit<TextProps, 'value' | 'onChange'> & { value: string[]; onChange: (v: string[]) => void }) {
+export function CommaField({ label, value, onChange, placeholder, hint, wide }: Omit<TextProps, 'value' | 'onChange'> & { value: string[]; onChange: (v: string[]) => void }) {
   const [text, setText] = useState(() => value.join(', '));
   const [synced, setSynced] = useState(value);
   // Pick up outside changes (undo, import) without clobbering what is being typed.
@@ -72,7 +59,7 @@ export function CommaField({ label, value, onChange, placeholder, hint }: Omit<T
     if (parseCommas(text).join('\u0000') !== value.join('\u0000')) setText(value.join(', '));
   }
   return (
-    <Field label={label} hint={hint ?? 'Separate with commas'}>
+    <Field label={label} hint={hint ?? 'Separate with commas'} wide={wide}>
       <input
         type="text"
         value={text}

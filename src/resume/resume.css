@@ -15,6 +15,10 @@
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
   text-rendering: optimizeLegibility;
+  /* Programs that read resumes often garble "fi" and "ff" ligatures. */
+  font-variant-ligatures: none;
+  /* Long links and unbroken text wrap instead of running off the page. */
+  overflow-wrap: anywhere;
 }
 
 .rg-doc *,
@@ -37,12 +41,17 @@
   text-decoration: none;
 }
 
+/* While the PDF export pictures what's behind the words (see export/pdf). */
+.rg-textless .rg-page-body {
+  -webkit-text-fill-color: transparent;
+}
+
 /* ---- Page ---------------------------------------------------------------- */
 
 .rg-page {
   position: relative;
-  width: 210mm;
-  height: 297mm;
+  width: var(--rg-page-w);
+  height: var(--rg-page-h);
   overflow: hidden;
   background: #fff;
   padding: var(--rg-m) var(--rg-m) calc(var(--rg-m) + var(--rg-footer-h));
@@ -182,6 +191,42 @@
   text-transform: uppercase;
 }
 
+/* Headings in a left margin, with the section's content beside them. Only in
+   full-width rows: a side column is too narrow for it. */
+.rg-hs-margin .rg-row--full .rg-section:has(> .rg-heading) {
+  display: grid;
+  grid-template-columns: 3.1cm minmax(0, 1fr);
+  column-gap: 0.5cm;
+  padding-top: calc(0.3cm * var(--rg-space));
+  border-top: 0.02cm solid color-mix(in srgb, var(--rg-text) 25%, transparent);
+}
+
+.rg-hs-margin .rg-row--full .rg-section > .rg-heading {
+  grid-row: 1 / span 50;
+  font-size: 1.05em;
+}
+
+.rg-hs-margin .rg-row--full .rg-section > .rg-heading ~ * {
+  grid-column: 2;
+}
+
+.rg-hs-topline .rg-heading {
+  padding-top: 0.14cm;
+  border-top: 0.09cm solid var(--rg-text);
+  color: var(--rg-text);
+  font-size: 1.12em;
+}
+
+.rg-hs-ruled .rg-heading {
+  font-size: 1em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding-bottom: 0.04cm;
+  border-bottom: 0.03cm solid var(--rg-text);
+  margin-bottom: calc(0.16cm * var(--rg-space)) !important;
+}
+
 /* ---- Header (name) -------------------------------------------------------- */
 
 .rg-name {
@@ -226,6 +271,19 @@
   text-transform: uppercase;
   font-size: 0.95em;
   color: var(--rg-accent);
+}
+
+.rg-header--large .rg-name {
+  font-size: 4.4em;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+}
+
+.rg-header--large .rg-headline {
+  margin-top: 0.3cm !important;
+  font-size: 1.35em;
+  font-weight: 500;
+  color: var(--rg-text);
 }
 
 .rg-header--banner {
@@ -369,18 +427,24 @@
 /* ---- Lists ------------------------------------------------------------------ */
 
 .rg-bullets {
-  padding-left: 1.1em !important;
+  list-style: none;
+  padding-left: 1.2em !important;
 }
 
 .rg-bullets li {
-  padding-left: 0.1em;
+  position: relative;
 }
 
 .rg-bullets li + li {
   margin-top: 0.05cm;
 }
 
-.rg-bullets li::marker {
+/* A letter rather than a list marker: the PDF export needs to know exactly where it is. */
+.rg-bullets li::before {
+  content: '•';
+  position: absolute;
+  top: 0;
+  left: -0.9em;
   color: var(--rg-accent);
 }
 
@@ -451,7 +515,8 @@
   font-size: 0.92em;
   font-weight: 500;
   color: var(--rg-muted);
-  white-space: nowrap;
+  max-width: 45%;
+  text-align: right;
 }
 
 .rg-entry-org {
@@ -468,6 +533,18 @@
 
 .rg-entry-subrow {
   margin-top: 0.02cm;
+}
+
+.rg-entry-subrow .rg-entry-loc {
+  flex: none;
+  max-width: 45%;
+  text-align: right;
+}
+
+/* With no organization beside it, a location starts at the left. */
+.rg-entry-subrow .rg-entry-loc:only-child {
+  max-width: none;
+  text-align: left;
 }
 
 .rg-entry-desc {
@@ -492,9 +569,7 @@
   display: inline;
 }
 
-.rg-entry-line .rg-entry-org::before,
-.rg-entry-line .rg-entry-loc::before {
-  content: '·';
+.rg-dot {
   margin-right: 0.18cm;
   color: var(--rg-muted);
   font-weight: 400;
@@ -515,7 +590,8 @@
 }
 
 .rg-entry-when .rg-entry-dates {
-  white-space: normal;
+  max-width: none;
+  text-align: left;
   color: var(--rg-accent);
   font-weight: 600;
 }
@@ -602,10 +678,6 @@
 
 .rg-skill-line + .rg-skill-line {
   margin-top: 0.08cm;
-}
-
-.rg-skills--lines .rg-skill-name::after {
-  content: ':';
 }
 
 .rg-skills--lines .rg-skill-name {
