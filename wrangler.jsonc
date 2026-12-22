@@ -7,6 +7,11 @@
   "observability": {
     "enabled": true
   },
+  // Wrangler runs the build itself, so a deploy or a branch preview works from a
+  // clean checkout, whichever command starts it.
+  "build": {
+    "command": "npm run build"
+  },
   // The build nests the app under resume-generator/ so asset paths match the
   // public URL, dawsonhorvath.com/resume-generator/.
   "assets": {
